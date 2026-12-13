@@ -1,0 +1,37 @@
+# Existing local prototype; the publishable code lives in backend/ and frontend/.
+/ai agent/
+
+# Credentials and local configuration (only blank templates are tracked).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+*service-account*.json
+.aws/
+.codex/
+.agents/
+
+# Environments, generated files, caches, and sandbox state.
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.models/
+.runtime/
+.jazzmine_tool_registry_state.json
+node_modules/
+dist/
+.test-runtime/
+*.tsbuildinfo
+*.log
+.coverage
+htmlcov/
+.DS_Store
+
+# Reports may contain local conversations and provider responses.
+backend/reports/*
+!backend/reports/.gitkeep

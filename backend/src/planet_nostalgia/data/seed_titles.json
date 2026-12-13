@@ -1,0 +1,426 @@
+[
+  {
+    "query": "SpongeBob SquarePants",
+    "region": "North America"
+  },
+  {
+    "query": "Avatar: The Last Airbender",
+    "region": "North America"
+  },
+  {
+    "query": "The Legend of Korra",
+    "region": "North America"
+  },
+  {
+    "query": "Adventure Time",
+    "region": "North America"
+  },
+  {
+    "query": "Regular Show",
+    "region": "North America"
+  },
+  {
+    "query": "Steven Universe",
+    "region": "North America"
+  },
+  {
+    "query": "Gravity Falls",
+    "region": "North America"
+  },
+  {
+    "query": "The Owl House",
+    "region": "North America"
+  },
+  {
+    "query": "Amphibia",
+    "region": "North America"
+  },
+  {
+    "query": "Phineas and Ferb",
+    "region": "North America"
+  },
+  {
+    "query": "Kim Possible",
+    "region": "North America"
+  },
+  {
+    "query": "Danny Phantom",
+    "region": "North America"
+  },
+  {
+    "query": "The Fairly OddParents",
+    "region": "North America",
+    "year": 2001
+  },
+  {
+    "query": "The Powerpuff Girls",
+    "region": "North America",
+    "year": 1998
+  },
+  {
+    "query": "Dexter's Laboratory",
+    "region": "North America"
+  },
+  {
+    "query": "Courage the Cowardly Dog",
+    "region": "North America"
+  },
+  {
+    "query": "Ed, Edd n' Eddy",
+    "region": "North America"
+  },
+  {
+    "query": "Samurai Jack",
+    "region": "North America"
+  },
+  {
+    "query": "Ben 10",
+    "region": "North America",
+    "year": 2005
+  },
+  {
+    "query": "Teen Titans",
+    "region": "North America",
+    "year": 2003
+  },
+  {
+    "query": "Batman: The Animated Series",
+    "region": "North America"
+  },
+  {
+    "query": "X-Men",
+    "region": "North America",
+    "year": 1992
+  },
+  {
+    "query": "DuckTales",
+    "region": "North America",
+    "year": 1987
+  },
+  {
+    "query": "Chip 'n Dale Rescue Rangers",
+    "region": "North America"
+  },
+  {
+    "query": "Gargoyles",
+    "region": "North America"
+  },
+  {
+    "query": "Hey Arnold!",
+    "region": "North America"
+  },
+  {
+    "query": "Rugrats",
+    "region": "North America",
+    "year": 1991
+  },
+  {
+    "query": "Recess",
+    "region": "North America"
+  },
+  {
+    "query": "Arthur",
+    "region": "North America"
+  },
+  {
+    "query": "The Magic School Bus",
+    "region": "North America"
+  },
+  {
+    "query": "The Simpsons",
+    "region": "North America"
+  },
+  {
+    "query": "Futurama",
+    "region": "North America"
+  },
+  {
+    "query": "BoJack Horseman",
+    "region": "North America"
+  },
+  {
+    "query": "Rick and Morty",
+    "region": "North America"
+  },
+  {
+    "query": "Hilda",
+    "region": "Europe"
+  },
+  {
+    "query": "Wakfu",
+    "region": "Europe"
+  },
+  {
+    "query": "Code Lyoko",
+    "region": "Europe"
+  },
+  {
+    "query": "Totally Spies!",
+    "region": "Europe"
+  },
+  {
+    "query": "Oggy et les Cafards",
+    "region": "Europe"
+  },
+  {
+    "query": "The Amazing World of Gumball",
+    "region": "Europe"
+  },
+  {
+    "query": "Miraculous: Les aventures de Ladybug et Chat Noir",
+    "region": "Europe"
+  },
+  {
+    "query": "Molang",
+    "region": "Europe"
+  },
+  {
+    "query": "The Smurfs",
+    "region": "Europe",
+    "year": 1981
+  },
+  {
+    "query": "The Adventures of Tintin",
+    "region": "Europe",
+    "year": 1991
+  },
+  {
+    "query": "The Mysterious Cities of Gold",
+    "region": "Europe",
+    "year": 1982
+  },
+  {
+    "query": "Il était une fois... la vie",
+    "region": "Europe"
+  },
+  {
+    "query": "Inspector Gadget",
+    "region": "Europe",
+    "year": 1983
+  },
+  {
+    "query": "Winx Club",
+    "region": "Europe"
+  },
+  {
+    "query": "W.I.T.C.H.",
+    "region": "Europe"
+  },
+  {
+    "query": "Shaun the Sheep",
+    "region": "Europe"
+  },
+  {
+    "query": "Peppa Pig",
+    "region": "Europe"
+  },
+  {
+    "query": "Moomin",
+    "region": "Europe",
+    "year": 1990
+  },
+  {
+    "query": "Маша и медведь",
+    "region": "Europe"
+  },
+  {
+    "query": "Ну, погоди!",
+    "region": "Europe"
+  },
+  {
+    "query": "Naruto",
+    "region": "East Asia"
+  },
+  {
+    "query": "Naruto: Shippūden",
+    "region": "East Asia"
+  },
+  {
+    "query": "One Piece",
+    "region": "East Asia"
+  },
+  {
+    "query": "Dragon Ball",
+    "region": "East Asia",
+    "year": 1986
+  },
+  {
+    "query": "Dragon Ball Z",
+    "region": "East Asia"
+  },
+  {
+    "query": "Bishoujo Senshi Sailor Moon",
+    "region": "East Asia",
+    "year": 1992
+  },
+  {
+    "query": "Cardcaptor Sakura",
+    "region": "East Asia"
+  },
+  {
+    "query": "Pokémon",
+    "region": "East Asia",
+    "year": 1997
+  },
+  {
+    "query": "Digimon: Digital Monsters",
+    "region": "East Asia",
+    "year": 1999
+  },
+  {
+    "query": "Doraemon",
+    "region": "East Asia",
+    "year": 2005
+  },
+  {
+    "query": "Detective Conan",
+    "region": "East Asia"
+  },
+  {
+    "query": "Captain Tsubasa",
+    "region": "East Asia",
+    "year": 1983
+  },
+  {
+    "query": "Saint Seiya",
+    "region": "East Asia",
+    "year": 1986
+  },
+  {
+    "query": "Hunter x Hunter",
+    "region": "East Asia",
+    "year": 2011
+  },
+  {
+    "query": "Fullmetal Alchemist: Brotherhood",
+    "region": "East Asia"
+  },
+  {
+    "query": "Cowboy Bebop",
+    "region": "East Asia"
+  },
+  {
+    "query": "Death Note",
+    "region": "East Asia",
+    "year": 2006
+  },
+  {
+    "query": "Attack on Titan",
+    "region": "East Asia"
+  },
+  {
+    "query": "Kimetsu no Yaiba",
+    "region": "East Asia"
+  },
+  {
+    "query": "Spy×Family",
+    "region": "East Asia"
+  },
+  {
+    "query": "Heidi",
+    "region": "East Asia"
+  },
+  {
+    "query": "Mirai Shounen Konan",
+    "region": "East Asia"
+  },
+  {
+    "query": "The Legend of Luoxiaohei",
+    "region": "East Asia"
+  },
+  {
+    "query": "Scissor Seven",
+    "region": "East Asia"
+  },
+  {
+    "query": "Link Click",
+    "region": "East Asia"
+  },
+  {
+    "query": "Pororo the Little Penguin",
+    "region": "East Asia"
+  },
+  {
+    "query": "Larva",
+    "region": "East Asia"
+  },
+  {
+    "query": "Pucca",
+    "region": "East Asia"
+  },
+  {
+    "query": "Chhota Bheem",
+    "region": "South Asia"
+  },
+  {
+    "query": "Motu Patlu",
+    "region": "South Asia"
+  },
+  {
+    "query": "The Legend of Hanuman",
+    "region": "South Asia"
+  },
+  {
+    "query": "Upin & Ipin",
+    "region": "Southeast Asia"
+  },
+  {
+    "query": "BoBoiBoy",
+    "region": "Southeast Asia"
+  },
+  {
+    "query": "Ejen Ali",
+    "region": "Southeast Asia"
+  },
+  {
+    "query": "Freej",
+    "region": "Middle East"
+  },
+  {
+    "query": "Mansour",
+    "region": "Middle East"
+  },
+  {
+    "query": "Bakkar",
+    "region": "Middle East"
+  },
+  {
+    "query": "Tinga Tinga Tales",
+    "region": "Africa"
+  },
+  {
+    "query": "Supa Team 4",
+    "region": "Africa"
+  },
+  {
+    "query": "Kiya & the Kimoja Heroes",
+    "region": "Africa"
+  },
+  {
+    "query": "Bluey",
+    "region": "Oceania",
+    "year": 2018
+  },
+  {
+    "query": "The Adventures of Blinky Bill",
+    "region": "Oceania",
+    "year": 1993
+  },
+  {
+    "query": "The Deep",
+    "region": "Oceania",
+    "year": 2015
+  },
+  {
+    "query": "El Chavo Animado",
+    "region": "Latin America"
+  },
+  {
+    "query": "Villainous",
+    "region": "Latin America"
+  },
+  {
+    "query": "Irmao do Jorel",
+    "region": "Latin America"
+  }
+]
