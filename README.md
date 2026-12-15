@@ -120,3 +120,44 @@ The smoke commands distinguish fixture responses from actual provider behavior. 
 The earlier hard-scene development evaluation identified six of eight cases in the latest recorded observations; two remained unresolved and asked follow-up questions. That result is below the original 80% target for this harder set. See the [validation summary](docs/VALIDATION.md) and [evaluation protocol](docs/EVALUATION.md). Historical live results are not a claim that provider access was retested during repository publication.
 
 Production accounts, public deployment, comprehensive worldwide episode coverage, and commercial distribution are deferred.
+
+
+# Planet Nostalgia — Spring Boot & Bootstrap Setup
+
+Starter stack for **Planet Nostalgia** featuring a Java 25 Spring Boot REST API, PostgreSQL 16 database, Docker Compose orchestration, and a Bootstrap 5.3 front-end.
+<br>
+
+Quick Start (Backend + Database) => Checkout the feature branch:
+git checkout feature/springboot-bootstrap-docker
+<br>
+
+Build and start PostgreSQL and the Spring Boot API:
+docker compose -f compose.spring.yml up --build
+<br>
+
+Verify the API is running:
+Open http://localhost:8080/api/cartoons (returns [] initially).
+<br>
+Running the Bootstrap UI
+Serve bootstrap-ui/ with any local static HTTP server while the API is running:
+cd bootstrap-ui
+python3 -m http.server 3000
+<br>
+Then open http://localhost:3000 in your browser to view and add cartoons.
+
+<br>
+## Project Structure
+
+```text
+├── compose.spring.yml       # Docker Compose setup (PostgreSQL + Spring Boot API)
+├── spring-api/
+│   ├── Dockerfile           # Multi-stage Java 25 build & runtime image
+│   └── api/                 # Maven project (pom.xml, mvnw, src/)
+│       └── src/main/java/com/planetnostalgia/api/
+│           ├── entity/      # JPA entities (e.g., Cartoon.java)
+│           ├── repository/  # Spring Data JPA repositories
+│           ├── service/     # Business logic
+│           └── controller/  # REST controllers (/api/cartoons)
+└── bootstrap-ui/
+    ├── index.html           # Bootstrap 5.3 interface
+    └── app.js               # Fetch API integration with /api/cartoons
