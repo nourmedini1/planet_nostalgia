@@ -49,6 +49,7 @@ class Show(StrictModel):
     end_date: str | None = None
     status: str | None = None
     adult: bool | None = None
+    daily_featured: bool = False
     images: list[Image] = Field(default_factory=list)
     sources: list[Evidence] = Field(default_factory=list)
     updated_at: str = Field(default_factory=now)

@@ -110,6 +110,15 @@ async def test_api_sessions_sse_replay_sdk_and_ownership(settings, store, show):
             assert (await a.get("/api/v1/conversations")).status_code == 401
             for client in (a, b):
                 assert (await client.post("/api/v1/sessions")).status_code == 200
+            account = await a.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "fan@example.test",
+                    "password": "StrongPassword123",
+                    "display_name": "Fan",
+                },
+            )
+            assert account.status_code == 201
             c = (await a.post("/api/v1/conversations", json={})).json()
             assert (await b.get("/api/v1/conversations/" + c["id"])).status_code == 404
             assert (await a.get("/api/v1/shows?min_rating=11")).status_code == 422
@@ -123,6 +132,9 @@ async def test_api_sessions_sse_replay_sdk_and_ownership(settings, store, show):
                         "/api/v1/shows/spongebob/review", json={"rating": value, "comment": "Fixture review"}
                     )
                 ).status_code == 200
+            assert (await b.put(
+                "/api/v1/shows/spongebob/review", json={"rating": 7, "comment": "Guest review"}
+            )).status_code == 401
             assert await store.db.reviews.count_documents({"show_id": "spongebob"}) == 1
             r = (await a.post(f"/api/v1/conversations/{c['id']}/messages", json={"text": "hello"})).json()
             await app.state.supervisor.tasks[r["id"]]

@@ -51,6 +51,14 @@ class Community:
             "reviews", text_query, limit=20, sort=[("rating", -1), ("updated_at", -1)]
         )
         sample = list({r["id"]: r for r in recent + low + high}.values())
+        authors = {
+            user["id"]: user
+            for user in await self.store.many(
+                "users",
+                {"id": {"$in": list({r["user_id"] for r in sample})}},
+                limit=1000,
+            )
+        }
         digest_rows = [{k: r[k] for k in ("id", "comment", "rating", "updated_at")} for r in sample]
         fingerprint = hashlib.sha256(
             json.dumps(
@@ -66,7 +74,17 @@ class Community:
             "sample_method": "Recent reviews plus low- and high-rating examples; not a random sample.",
             "can_claim_consensus": count >= 5,
             "includes_test_reviews": include_test,
-            "reviews": [{k: v for k, v in r.items() if k != "user_id"} for r in sample],
+            "reviews": [
+                {
+                    **{k: v for k, v in r.items() if k != "user_id"},
+                    "author": {
+                        "id": r["user_id"],
+                        "display_name": authors.get(r["user_id"], {}).get("display_name", "Community member"),
+                        "avatar_url": authors.get(r["user_id"], {}).get("avatar_url"),
+                    },
+                }
+                for r in sample
+            ],
             "fingerprint": fingerprint,
         }
 

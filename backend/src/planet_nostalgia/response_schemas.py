@@ -42,6 +42,20 @@ COMMUNITY = obj(
         ),
     },
 )
+PERSONA = obj(
+    title=STRING,
+    description=STRING,
+    favorite_themes={"type": "array", "items": STRING, "maxItems": 8},
+    recommendation_style=STRING,
+)
+RECOMMENDATIONS = obj(
+    recommendations={
+        "type": "array",
+        "items": obj(show_id=STRING, reason=STRING),
+        "minItems": 1,
+        "maxItems": 3,
+    }
+)
 SCRIPT = obj(code=STRING)
 FLOW_SELECTION = obj(flow_ids=STRINGS)
 ENHANCEMENT = obj(

@@ -10,14 +10,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import Field
 
+from .auth import Accounts, current_account, create_auth_router
 from .config import Settings
 from .db import Store
+from .discovery import create_discovery_router
 from .gateway import Gateway
 from .models import Filters, ReviewInput, StrictModel, new_id, now
 from .providers import ProviderError
+from .personalization import create_personalization_router
 from .runs import RunSupervisor
 from .search import SemanticIndex
 from .presentation import result_cards
+from .products import create_products_router
+from .social import create_social_router
 from .tools import AnswerArgs, QuizActionArgs, ToolService
 
 
@@ -71,6 +76,7 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
                 engine = await JazzmineEngine(settings, services).build()
                 supervisor.engine = engine
             app.state.settings, app.state.store = settings, store
+            app.state.accounts = Accounts(store)
             app.state.services, app.state.supervisor = services, supervisor
             yield
         finally:
@@ -87,7 +93,7 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
         CORSMiddleware,
         allow_origins=[settings.public_origin],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Last-Event-ID"],
     )
 
@@ -105,6 +111,12 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
             status_code=status,
             content={"error": {"code": exc.code, "message": exc.message, "retryable": exc.retryable}},
         )
+
+    app.include_router(create_auth_router(), prefix="/api/v1")
+    app.include_router(create_products_router(), prefix="/api/v1")
+    app.include_router(create_social_router(), prefix="/api/v1")
+    app.include_router(create_personalization_router(), prefix="/api/v1")
+    app.include_router(create_discovery_router(), prefix="/api/v1")
 
     async def session(request: Request, pn_session: str | None = Cookie(None)):
         if not pn_session:
@@ -133,7 +145,15 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
                 "expires_at": datetime.now(UTC) + timedelta(days=7),
             },
         )
-        response.set_cookie("pn_session", token, httponly=True, samesite="strict", max_age=7 * 86400)
+        response.set_cookie(
+            "pn_session",
+            token,
+            httponly=True,
+            secure=settings.public_origin.startswith("https://"),
+            samesite="strict",
+            max_age=7 * 86400,
+            path="/",
+        )
         return {"user_id": uid, "mode": "local_test"}
 
     @app.get("/api/v1/health")
@@ -163,9 +183,8 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
         min_rating: float | None = Query(None, ge=1, le=10),
         limit: int = Query(20, ge=1, le=50),
         offset: int = Query(0, ge=0),
-        _uid=Depends(session),
     ):
-        return await app.state.services.search.find(
+        result = await app.state.services.search.find(
             q,
             Filters(
                 genre=genre,
@@ -180,37 +199,55 @@ def create_app(settings: Settings | None = None, *, engine_override=None):
             limit,
             offset=offset,
         )
+        if q.strip():
+            show_ids = list(
+                dict.fromkeys(
+                    row["show"]["id"]
+                    for row in result.get("results", [])
+                    if row.get("show", {}).get("id")
+                )
+            )
+            await app.state.store.insert(
+                "search_events", {"show_ids": show_ids, "created_at": now()}
+            )
+        return result
 
     @app.get("/api/v1/shows/{show_id}")
-    async def show_details(show_id: str, _uid=Depends(session)):
+    async def show_details(show_id: str):
         return await app.state.services.catalog.get(show_id)
 
     @app.get("/api/v1/shows/{show_id}/characters")
-    async def characters(show_id: str, _uid=Depends(session)):
+    async def characters(show_id: str):
         await app.state.services.catalog.get(show_id)
         return {"characters": await app.state.store.many("characters", {"show_id": show_id})}
 
     @app.get("/api/v1/shows/{show_id}/episodes")
-    async def episodes(show_id: str, season: int | None = Query(None, ge=0, le=50), _uid=Depends(session)):
+    async def episodes(show_id: str, season: int | None = Query(None, ge=0, le=50)):
         return {"episodes": await app.state.services.catalog.episodes(show_id, season)}
 
     @app.get("/api/v1/shows/{show_id}/recommendations")
-    async def recommendations(show_id: str, _uid=Depends(session)):
+    async def recommendations(show_id: str):
         return await app.state.services.search.recommend(await app.state.services.catalog.get(show_id))
 
     @app.get("/api/v1/shows/{show_id}/availability")
     async def availability(
-        show_id: str, country: str = Query(..., min_length=2, max_length=2), _uid=Depends(session)
+        show_id: str, country: str = Query(..., min_length=2, max_length=2)
     ):
         return await app.state.services.availability.get(show_id, country)
 
     @app.get("/api/v1/shows/{show_id}/reviews")
-    async def reviews(show_id: str, _uid=Depends(session)):
+    async def reviews(show_id: str):
         return await app.state.services.community.evidence(show_id)
 
     @app.put("/api/v1/shows/{show_id}/review")
-    async def review(show_id: str, body: ReviewInput, uid=Depends(session)):
-        return await app.state.services.community.review(show_id, uid, body)
+    async def review(show_id: str, body: ReviewInput, user: dict = Depends(current_account)):
+        result = await app.state.services.community.review(show_id, user["id"], body)
+        result["author"] = {
+            "id": user["id"],
+            "display_name": user["display_name"],
+            "avatar_url": user.get("avatar_url"),
+        }
+        return result
 
     @app.get("/api/v1/conversations")
     async def conversations(uid=Depends(session)):

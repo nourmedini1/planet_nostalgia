@@ -253,6 +253,7 @@ class Catalog:
             data = show.model_dump(mode="json")
             if old:
                 data["id"] = old["id"]
+                data["daily_featured"] = old.get("daily_featured", data.get("daily_featured", False))
                 # TMDB supplies the preferred display record; all translations and origins remain available.
                 if provider_preferred(old, data):
                     data["title"] = old["title"]

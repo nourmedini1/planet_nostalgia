@@ -7,6 +7,7 @@ from pathlib import Path
 from .catalog import normalize
 from .config import ROOT, Settings
 from .db import Store
+from .demo_seed import DEMO_ACCOUNTS, ensure_local_database, seed_demo_data
 from .models import now
 from .providers import ProviderError
 from .search import SemanticIndex
@@ -74,6 +75,12 @@ async def seed(services: ToolService, limit: int):
 
 async def execute(args):
     settings = Settings()
+    demo_password = None
+    if args.command == "seed-demo":
+        ensure_local_database(settings)
+        demo_password = os.environ.get("PLANET_DEMO_PASSWORD")
+        if not demo_password:
+            raise ValueError("Set PLANET_DEMO_PASSWORD before running seed-demo.")
     os.environ.setdefault("HF_HOME", str(settings.model_dir / "huggingface"))
     store = Store(settings)
     await store.initialize()
@@ -82,6 +89,8 @@ async def execute(args):
     try:
         if args.command == "seed":
             result = await seed(services, args.limit)
+        elif args.command == "seed-demo":
+            result = await seed_demo_data(store, os.environ["PLANET_DEMO_PASSWORD"])
         elif args.command == "import":
             result = await services.catalog.import_show(args.provider, args.external_id)
         elif args.command == "reindex":
@@ -181,6 +190,11 @@ async def execute(args):
         (reports / f"{args.command}.local.json").write_text(
             json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        if args.command == "seed-demo":
+            print("Demo account credentials (local testing only):", flush=True)
+            for account in DEMO_ACCOUNTS:
+                print(f"  {account['email']}", flush=True)
+            print(f"  password: {demo_password}", flush=True)
         print(
             json.dumps(
                 result if args.command != "seed" else {k: v for k, v in result.items() if k != "results"},
@@ -198,6 +212,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve")
     sub.add_parser("seed").add_argument("--limit", type=int, default=100)
+    sub.add_parser("seed-demo")
     imp = sub.add_parser("import")
     imp.add_argument("provider", choices=["tvmaze", "tmdb", "jikan"])
     imp.add_argument("external_id")

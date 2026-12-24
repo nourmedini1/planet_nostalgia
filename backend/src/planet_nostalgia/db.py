@@ -27,6 +27,13 @@ class Store:
             "episodic_memory": [("id", True)],
             "flow_memory": [("id", True)],
             "sessions": [("token_hash", True)],
+            "users": [("id", True), ("email", True)],
+            "watchlist": [("id", True)],
+            "artworks": [("id", True)],
+            "likes": [("id", True)],
+            "comments": [("id", True)],
+            "reposts": [("id", True)],
+            "personas": [("user_id", True)],
             "cache": [("key", True)],
             "checkpoints": [("key", True)],
         }
@@ -34,6 +41,21 @@ class Store:
             for field, unique in specs:
                 await self.db[name].create_index(field, unique=unique)
         await self.db.reviews.create_index([("show_id", 1), ("user_id", 1)], unique=True)
+        await self.db.watchlist.create_index([("user_id", 1), ("show_id", 1)], unique=True)
+        await self.db.artworks.create_index([("artist_id", 1), ("status", 1), ("created_at", -1)])
+        await self.db.likes.create_index(
+            [("user_id", 1), ("target_type", 1), ("target_id", 1)], unique=True
+        )
+        await self.db.likes.create_index([("target_type", 1), ("target_id", 1)])
+        await self.db.comments.create_index(
+            [("target_type", 1), ("target_id", 1), ("parent_comment_id", 1), ("created_at", 1)]
+        )
+        await self.db.reposts.create_index(
+            [("user_id", 1), ("target_type", 1), ("target_id", 1)], unique=True
+        )
+        await self.db.reposts.create_index([("user_id", 1), ("created_at", -1)])
+        await self.db.search_events.create_index([("created_at", 1), ("show_ids", 1)])
+        await self.db.profile_views.create_index([("artist_id", 1), ("created_at", 1)])
         await self.db.run_events.create_index([("run_id", 1), ("seq", 1)], unique=True)
         await self.db.messages.create_index([("conversation_id", 1), ("created_at", 1)])
         await self.db.sessions.create_index("expires_at", expireAfterSeconds=0)
