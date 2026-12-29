@@ -1,15 +1,18 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import Link from "next/link";
-import { Lottie } from "lottie-react";
-import stars from "../../components/stars.json";
-import snoopy from "../../components/snoopy.json";
+import { useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { api } from "../../components/client"
+import { Lottie } from "lottie-react"
+import stars from "../../components/stars.json"
+import snoopy from "../../components/snoopy.json"
 
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Mystery+Quest&display=swap');
+
   body { margin: 0; }
   .logged-out {
+    color-scheme: light;
     --mx: 50%;
     --my: 40%;
     color-scheme: light;
@@ -170,7 +173,7 @@ const css = `
       transform: translateX(-110px) scaleX(1);
     }
   }
-      @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@400;600&display=swap');
+
 
   .logged-out {
     color: #2b1b5a;
@@ -190,28 +193,44 @@ const css = `
   .search-input { background: #fff; }
   .cloud-box { background: #3ed6c4; }
   .cloud-box p { font-family: Chewy, cursive; color: #2b1b5a; }
-`;
+`
 
 export default function LoggedOut() {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [pointer, setPointer] = useState({ x: 50, y: 40 });
+  const router = useRouter()
+  const [signedOut, setSignedOut] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function logout() {
+    setBusy(true)
+    setStatus("")
+    try {
+      await api("/auth/logout", { method: "POST" })
+      setSignedOut(true)
+    } catch (error) {
+      setStatus(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const [query, setQuery] = useState("")
+  const [status, setStatus] = useState("")
+  const [pointer, setPointer] = useState({ x: 50, y: 40 })
 
   function handleSearch(e) {
-    e.preventDefault();
+    e.preventDefault()
     if (!query.trim()) {
-      setStatus("Type a cartoon title to search!");
-      return;
+      setStatus("Type a cartoon title to search!")
+      return
     }
-    setStatus(`Showing public results for "${query.trim()}" (demo).`);
+    router.push("/library?q=" + encodeURIComponent(query.trim()))
   }
 
   function handleMouseMove(e) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
-    setPointer({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) });
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100))
+    setPointer({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) })
   }
 
   return (
@@ -223,30 +242,63 @@ export default function LoggedOut() {
       <style>{css}</style>
 
       <header className="bar">
-        <span><span className="spin">✻</span> Planet Nostalgia</span>
-        <Link href="/library" className="push">Library</Link>
-        <Link href="/" className="btn">Log in</Link>
+        <Link href="/">
+          <span className="spin">✻</span> Planet Nostalgia
+        </Link>
+        <Link href="/library" className="push">
+          Library
+        </Link>
+        {signedOut ? (
+          <Link href="/login" className="btn">
+            Log in
+          </Link>
+        ) : (
+          <Link href="/" className="btn">
+            Home
+          </Link>
+        )}
       </header>
 
       <main className="center">
-        <form className="search-wrap" onSubmit={handleSearch}>
-          <span className="search-icon" aria-hidden="true">🔍</span>
-          <input
-            type="text"
-            className="search-input"
-            placeholder="Let us help you find your next watch !"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </form>
+        {!signedOut ? (
+          <>
+            <h1>Log out of Planet Nostalgia?</h1>
+            <button type="button" className="btn" disabled={busy} onClick={logout}>
+              {busy ? "Logging out…" : "Log out"}
+            </button>
+            <Link href="/">Stay signed in</Link>
+          </>
+        ) : (
+          <>
+            <h1>You’re logged out.</h1>
+            <form className="search-wrap" onSubmit={handleSearch}>
+              <span className="search-icon" aria-hidden="true">
+                🔍
+              </span>
+              <input
+                type="text"
+                className="search-input"
+                aria-label="Search cartoons"
+                placeholder="Find a cartoon…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </form>
 
-        <section className="cloud-box" aria-label="About Planet Nostalgia">
-          <p>
-            Your time machine for classic cartoons. Post your retro art, debate your favorite episodes, and connect with fellow animation fans.
+            <section className="cloud-box" aria-label="About Planet Nostalgia">
+              <p>
+                Your time machine for classic cartoons. Post your retro art, debate your favorite
+                episodes, and connect with fellow animation fans.
+              </p>
+            </section>
+          </>
+        )}
+
+        {status && (
+          <p className="note" aria-live="polite">
+            {status}
           </p>
-        </section>
-
-        {status && <p className="note" aria-live="polite">{status}</p>}
+        )}
       </main>
 
       <div className="side-lottie left" aria-hidden="true">
@@ -261,5 +313,5 @@ export default function LoggedOut() {
         <Lottie src={snoopy} loop autoplay style={{ width: "100%" }} />
       </div>
     </div>
-  );
+  )
 }

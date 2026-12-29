@@ -1,190 +1,278 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { api } from "../../components/client"
+import s from "../login/account.module.css"
 
-const menu = ["Profil", "Posts", "Saved Postes", "Watchlist", "Reposts", "Archived work", "Dashboard", "Stories", "AI Agent", "Random suggestions"];
-
-const css = `
- @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@400;600&display=swap');
-body { margin: 0; }
-
-.profile {
-  --ink: #2b1b5a;
-  --pn-cream: #fbf5e0;
-  --pn-navy: #2e3085;
-  --pn-yellow: #ffe45c;
-  --pn-pink: #ff7eb6;
-  --pn-soft-pink: #ffa6aa;
-  color-scheme: light;
-  box-sizing: border-box;
-  min-height: 100vh;
-  padding: 20px 28px 48px;
-  background-color: var(--pn-cream);
-  background-image: radial-gradient(#f3dfa0 18%, transparent 20%);
-  background-size: 28px 28px;
-  color: var(--ink);
-  font-family: "Fredoka", sans-serif;
-}
-
-.profile button,
-.profile input,
-.btn,
-.profile h1,
-.brand {
-  font-family: "Chewy", cursive;
-  letter-spacing: 0.5px;
-}
-.btn {
-  display: inline-block;
-  text-align: center;
-  text-decoration: none;
-  color: var(--ink);
-  background: var(--pn-yellow);
-  border: 3px solid var(--ink);
-  border-radius: 16px;
-  padding: 8px 18px;
-  box-shadow: 4px 4px 0 var(--ink);
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
-}
-.btn:hover, .btn:focus-visible {
-  background: var(--pn-pink);
-  transform: translate(-2px, -3px) rotate(-2deg);
-  box-shadow: 6px 7px 0 var(--ink);
-  outline: none;
-}
-.btn:active {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 var(--ink);
-}
-.pink { background: var(--pn-soft-pink); }
-
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-  background: var(--pn-navy);
-  color: #fff;
-  border: 4px solid var(--ink);
-  border-radius: 22px;
-  box-shadow: 6px 6px 0 var(--ink);
-  padding: 10px 18px;
-}
-.push { margin-left: auto; color: var(--pn-yellow); text-decoration: none; font-family: "Chewy", cursive; font-size: 1.25rem; }
-
-.side { display: flex; flex-direction: column; gap: 14px; width: 165px; }
-.side .btn:nth-child(odd) { transform: rotate(-1.5deg); }
-.side .btn:nth-child(even) { transform: rotate(1.5deg); }
-.side .btn:hover { transform: translate(-2px, -3px) rotate(-3deg) scale(1.03); }
-.main h1 {
-  font-size: 3.6rem;
-  margin: 0 0 16px;
-  color: var(--pn-pink);
-  -webkit-text-stroke: 3px var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 4px 4px 0 var(--ink);
-  transform: rotate(-3deg);
-  animation: softPop 0.65s cubic-bezier(0.3, 1.8, 0.5, 1) both;
-}
-
-.main input[type="text"],
-.main input[type="email"],
-.main input[type="password"] {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 380px;
-  text-align: center;
-  padding: 10px 16px;
-  background: #fff;
-  color: var(--ink);
-  font-family: "Fredoka", sans-serif;
-  font-weight: 600;
-  font-size: 1rem;
-  border: 3px solid var(--ink);
-  border-radius: 30px;
-  box-shadow: 4px 4px 0 var(--ink);
-  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
-}
-.main input::placeholder { color: #7c5c99; }
-.main input:focus {
-  outline: none;
-  transform: translateY(-2px);
-  background: #fffbe0;
-  box-shadow: 6px 6px 0 var(--ink);
-}
-
-.avatar {
-  width: 136px;
-  height: 136px;
-  border-radius: 50%;
-  border: 4px solid var(--ink);
-  background: var(--pn-pink);
-  box-shadow: 6px 6px 0 var(--ink);
-  object-fit: cover;
-  display: grid;
-  place-items: center;
-  animation: gentleFloat 5s ease-in-out infinite;
-}
-  .body { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 32px; }
-.main { flex: 1; min-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.right { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.spin { display: inline-block; animation: spin 8s linear infinite; }
-@keyframes spin { to { rotate: 360deg; } }
-@keyframes softPop { from { transform: scale(.3); opacity: 0; } }
-@keyframes gentleFloat { 50% { transform: translateY(-10px); } }
-`;
+const links = [
+  ["Posts", "/posts"],
+  ["Saved posts", "/saved"],
+  ["Watchlist", "/watchlist"],
+  ["Reposts", "/reposts"],
+  ["Artists", "/artists"],
+  ["Ask Nostalgia", "/agent"],
+  ["Random cartoon", "/random"],
+  ["For you", "/recommendations"],
+]
 
 export default function Profile() {
-  const [photo, setPhoto] = useState(null);
-  const [message, setMessage] = useState("");
+  const [user, setUser] = useState(null)
+  const [photo, setPhoto] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState("")
+  const [error, setError] = useState("")
 
-  function upload(e) {
-    const file = e.target.files[0];
-    if (file) setPhoto(URL.createObjectURL(file));
+  useEffect(() => {
+    let here = true
+    api("/auth/me")
+      .then(({ user }) => {
+        if (here) {
+          setUser(user)
+          setPhoto(user.avatar_url || "")
+        }
+      })
+      .catch((err) => {
+        if (here) setError(err.message)
+      })
+    return () => {
+      here = false
+    }
+  }, [])
+
+  async function request(action) {
+    if (busy) return
+    setNotice("")
+    setError("")
+    setBusy(true)
+    try {
+      await action()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function upload(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    e.target.value = ""
+    await request(async () => {
+      const data = new FormData()
+      data.set("file", file)
+      const { url } = await api("/uploads", { method: "POST", body: data })
+      setPhoto(url)
+      setNotice("Photo ready. Save your profile to use it.")
+    })
+  }
+
+  function save(event, path, method, message) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = Object.fromEntries(new FormData(form))
+    if (path === "profile") fields.avatar_url = photo.trim() || null
+    if (
+      method === "DELETE" &&
+      !window.confirm(
+        "Permanently delete your account, posts, artwork, reviews, comments and chat history?",
+      )
+    )
+      return
+    request(async () => {
+      const result = await api("/auth/" + path, { method, body: JSON.stringify(fields) })
+      if (method === "DELETE") return window.location.replace("/")
+      if (result.user) setUser(result.user)
+      if (path !== "profile") {
+        form.reset()
+        form.closest("details")?.removeAttribute("open")
+      }
+      setNotice(message)
+    })
   }
 
   return (
-    <div className="profile">
-      <style>{css}</style>
-
-      <header className="bar">
-        <span><span className="spin">✻</span> Planet Nostalgia</span>
-        <Link href="/" className="btn">Home</Link>
-        <Link href="/library" className="push">Library</Link>
-        <Link href="/logout" className="btn">Log out</Link>
+    <div className={s.page}>
+      <header className={s.header}>
+        <Link href="/">✻ Planet Nostalgia</Link>
+        <Link href="/library">Library</Link>
+        <Link className={s.button} href={user ? "/logout" : "/login?next=/profile"}>
+          {user ? "Log out" : "Log in"}
+        </Link>
       </header>
-
-      <div className="body">
-        <aside className="side">
-          {menu.map((item) => (
-            <button key={item} className="btn">{item}</button>
+      <div className={s.body}>
+        <nav className={s.side} aria-label="Your library">
+          {links.map(([title, path]) => (
+            <Link className={s.button} href={path} key={path}>
+              {title}
+            </Link>
           ))}
-        </aside>
-
-        <main className="main">
-          <h1>Profil</h1>
-          <input type="text" placeholder="Change username" />
-          <input type="email" placeholder="Change email" />
-          <input type="password" placeholder="Change password" />
-          <button className="btn" onClick={() => setMessage("Yay! Changes were Saved succesfully")}>Save Changes</button>
-          <button className="btn pink" onClick={() => setMessage("To another Time !")}>Delete Account</button>
-          <p aria-live="polite">{message}</p>
+          {user?.role === "artist" && (
+            <Link className={s.button} href="/dashboard">
+              Dashboard
+            </Link>
+          )}
+        </nav>
+        <main className={s.main}>
+          <h1>My profile</h1>
+          {error && (
+            <p className={s.alert} role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className={s.notice} role="status">
+              {notice}
+            </p>
+          )}
+          {!user ? (
+            error ? (
+              <Link className={s.button} href="/login?next=/profile">
+                Log in to manage your profile
+              </Link>
+            ) : (
+              <p>Loading profile…</p>
+            )
+          ) : (
+            <>
+              <section className={s.profile}>
+                <form className={s.card} onSubmit={(e) => save(e, "profile", "PATCH", "Profile saved.")}>
+                  <label>
+                    Display name
+                    <input
+                      name="display_name"
+                      required
+                      minLength={2}
+                      maxLength={40}
+                      defaultValue={user.display_name}
+                    />
+                  </label>
+                  <label>
+                    Bio
+                    <textarea name="bio" rows={3} maxLength={500} defaultValue={user.bio} />
+                  </label>
+                  <label>
+                    Profile image link
+                    <input
+                      value={photo}
+                      onChange={(e) => setPhoto(e.target.value)}
+                      placeholder="https://…"
+                      maxLength={2048}
+                    />
+                  </label>
+                  <button className={s.button} disabled={busy}>
+                    Save profile
+                  </button>
+                </form>
+                <div className={s.photo}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={/^(https?:\/\/|\/api\/v1\/uploads\/)/.test(photo) ? photo : "/5423321.png"}
+                    alt="Profile preview"
+                    referrerPolicy="no-referrer"
+                    className={s.avatar}
+                    onError={(e) => {
+                      if (!e.currentTarget.src.endsWith("/5423321.png"))
+                        e.currentTarget.src = "/5423321.png"
+                    }}
+                  />
+                  <label className={s.button}>
+                    Upload photo
+                    <input
+                      className={s.file}
+                      disabled={busy}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={upload}
+                    />
+                  </label>
+                  <small>JPEG, PNG or WebP up to 5 MB</small>
+                  {photo && (
+                    <button className={s.remove} disabled={busy} onClick={() => setPhoto("")}>
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </section>
+              {user.role === "fan" && (
+                <form
+                  onSubmit={(e) => save(e, "artist/activate", "POST", "Your artist dashboard is ready.")}
+                >
+                  <button className={s.button} disabled={busy}>
+                    Activate artist profile
+                  </button>
+                </form>
+              )}
+              <details>
+                <summary>Change email · {user.email}</summary>
+                <form onSubmit={(e) => save(e, "email", "PUT", "Email updated.")}>
+                  <label>
+                    New email
+                    <input required type="email" name="email" autoComplete="email" maxLength={254} />
+                  </label>
+                  <CurrentPassword />
+                  <button className={s.button} disabled={busy}>
+                    Update email
+                  </button>
+                </form>
+              </details>
+              <details>
+                <summary>Change password</summary>
+                <form
+                  onSubmit={(e) =>
+                    save(e, "password", "PUT", "Password updated. Other sessions have been signed out.")
+                  }
+                >
+                  <CurrentPassword />
+                  <label>
+                    New password
+                    <input
+                      type="password"
+                      minLength={10}
+                      maxLength={128}
+                      required
+                      autoComplete="new-password"
+                      name="new_password"
+                    />
+                  </label>
+                  <small>Use at least 10 characters with uppercase, lowercase and a number.</small>
+                  <button className={s.button} disabled={busy}>
+                    Update password
+                  </button>
+                </form>
+              </details>
+              <details>
+                <summary>Delete account</summary>
+                <form onSubmit={(e) => save(e, "me", "DELETE")}>
+                  <p>
+                    This permanently removes your profile, posts, artwork, comments, reviews, saved items
+                    and chat history.
+                  </p>
+                  <CurrentPassword />
+                  <button className={s.button + " " + s.danger} disabled={busy}>
+                    Delete my account
+                  </button>
+                </form>
+              </details>
+            </>
+          )}
         </main>
-
-        <div className="right">
-          {photo ? (
-  <img src={photo} alt="Your avatar" className="avatar" />
-) : (
-  <img src="/5423321.png" alt="Default profile icon" className="avatar" />
-)}
-          <label className="btn">
-            Upload
-            <input type="file" accept="image/*" onChange={upload} hidden />
-          </label>
-        </div>
       </div>
     </div>
-  );
+  )
+}
+
+function CurrentPassword() {
+  return (
+    <label>
+      Current password
+      <input
+        required
+        type="password"
+        name="current_password"
+        autoComplete="current-password"
+        maxLength={128}
+      />
+    </label>
+  )
 }
