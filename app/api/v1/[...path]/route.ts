@@ -1,3 +1,4 @@
+import { authRoutes } from "@/lib/auth"
 import { ZodError } from "zod"
 import { db } from "@/lib/db"
 import { json, HttpError, fail } from "@/lib/http"
@@ -23,6 +24,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
         .catch(() => false)
       return json({ ok: true, semantic_ready: vectors, agent_mode: process.env.AGENT_MODE || "catalog" })
     }
+    const auth = await authRoutes(req, path)
+    if (auth) return auth
     return json({ detail: "Route not found." }, 404)
   } catch (error) {
     if (error instanceof HttpError) return json({ detail: error.message }, error.status)
