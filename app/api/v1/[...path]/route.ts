@@ -1,0 +1,36 @@
+import { ZodError } from "zod"
+import { db } from "@/lib/db"
+import { json, HttpError, fail } from "@/lib/http"
+
+export const runtime = "nodejs"
+async function handle(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
+  try {
+    const { path } = await params
+    const origin = req.headers.get("origin")
+    if (
+      req.method !== "GET" &&
+      origin &&
+      (origin === "null" || new URL(origin).host !== req.headers.get("host"))
+    ) {
+      fail(403, "Cross-site requests are not allowed.")
+    }
+    if (path.join("/") === "health" && req.method === "GET") {
+      await (await db()).command({ ping: 1 })
+      const vectors = await fetch((process.env.QDRANT_URL || "http://127.0.0.1:6333") + "/readyz", {
+        signal: AbortSignal.timeout(2500),
+      })
+        .then((r) => r.ok)
+        .catch(() => false)
+      return json({ ok: true, semantic_ready: vectors, agent_mode: process.env.AGENT_MODE || "catalog" })
+    }
+    return json({ detail: "Route not found." }, 404)
+  } catch (error) {
+    if (error instanceof HttpError) return json({ detail: error.message }, error.status)
+    if (error instanceof ZodError)
+      return json({ detail: error.issues[0]?.message || "Check your input." }, 422)
+    if ((error as { code?: number })?.code === 11000) return json({ detail: "Already exists." }, 409)
+    console.error("Request failed", error instanceof Error ? error.name : "Unknown error")
+    return json({ detail: "This request could not be completed." }, 500)
+  }
+}
+export { handle as GET, handle as POST, handle as PATCH, handle as PUT, handle as DELETE }

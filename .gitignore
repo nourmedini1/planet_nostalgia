@@ -1,4 +1,4 @@
-# Existing local prototype; the publishable code lives in backend/ and frontend/.
+# Original local prototype (never packaged).
 /ai agent/
 
 # Credentials and local configuration (only blank templates are tracked).
@@ -35,3 +35,10 @@ htmlcov/
 # Reports may contain local conversations and provider responses.
 backend/reports/*
 !backend/reports/.gitkeep
+
+.next/
+next-env.d.ts
+.uploads/
+reports/
+/backend/
+/frontend/
