@@ -1,0 +1,100 @@
+[
+  {
+    "id": "megas",
+    "expected": "Megas XLR",
+    "ids": {
+      "tmdb": "472",
+      "tvmaze": "7323"
+    },
+    "source": "https://www.themoviedb.org/tv/472/season/1/episode/7",
+    "text": "I'm trying to find a cartoon. In one episode a guy buys an old video game cartridge at a garage sale, and it accidentally lets dangerous prisoners out of another dimension. I remember giant robot fights too. What was it?"
+  },
+  {
+    "id": "oban",
+    "expected": "Ōban Star-Racers",
+    "ids": {
+      "tmdb": "4335",
+      "tvmaze": "4094"
+    },
+    "source": "https://www.themoviedb.org/tv/4335/season/1/episode/6",
+    "text": "Je cherche un dessin animé : une fille devient pilote après l'accident d'un autre pilote. Dans un épisode, une créature ressemblant à un chat sabote leur véhicule de course et considère toute la compétition comme un jeu. La fille apprend alors quelque chose sur le prix final."
+  },
+  {
+    "id": "detention",
+    "expected": "Detentionaire",
+    "ids": {
+      "tmdb": "46357",
+      "tvmaze": "16255"
+    },
+    "source": "https://www.themoviedb.org/tv/46357/season/1/episode/7",
+    "text": "I remember an episode in a cartoon school where everyone gets the flu. A creature steals a boy's phone with a strange song on it. He follows it to a hidden underground laboratory, but later wakes up in detention thinking it was a dream. Which show?"
+  },
+  {
+    "id": "tut",
+    "expected": "Tutenstein",
+    "ids": {
+      "tmdb": "1886",
+      "tvmaze": "10521"
+    },
+    "source": "https://www.themoviedb.org/tv/1886/season/1/episode/5",
+    "text": "أبحث عن كرتون فيه مومياء صغيرة. أتذكر حلقة أراد فيها البطل أن يستمر في مشاهدة الأفلام مع صديقته فطلب من إله الشمس تأخير الشروق، ثم تعطّل الزمن واضطر لإنقاذه. ما اسم المسلسل؟"
+  },
+  {
+    "id": "time",
+    "expected": "Time Squad",
+    "ids": {
+      "tmdb": "4314",
+      "tvmaze": "24100"
+    },
+    "source": "https://www.themoviedb.org/tv/4314/season/1/episode/8",
+    "text": "A cartoon had time travellers visit Robin Hood, but he was doing it backwards: stealing from poor people and handing the money to rich people. They had to put history right. I can't remember the show's name."
+  },
+  {
+    "id": "cybersix",
+    "expected": "Cybersix",
+    "ids": {
+      "tvmaze": "5611"
+    },
+    "source": "https://www.tvmaze.com/episodes/338855/cybersix-1x06-blue-birds-of-horror",
+    "text": "Je cherche un dessin animé assez sombre. Une héroïne artificielle se fait passer pour un professeur le jour. Dans une scène, la ville est envahie d'oiseaux bleus qui attaquent les habitants."
+  },
+  {
+    "id": "max",
+    "expected": "Mighty Max",
+    "ids": {
+      "tmdb": "1708",
+      "tvmaze": "12211"
+    },
+    "source": "https://www.themoviedb.org/tv/1708/season/1/episode/7",
+    "text": "I remember a spooky cartoon with a boy and portals. His mother brought back a little statue from Haiti, and it turned out to contain parasites that turned people into zombies. What show had that episode?"
+  },
+  {
+    "id": "hollow",
+    "expected": "The Hollow",
+    "ids": {
+      "tvmaze": "21819"
+    },
+    "source": "https://www.tvmaze.com/episodes/1849285/the-hollow-2x06-dead-end",
+    "text": "أبحث عن مسلسل رسوم فيه مراهقون في عالم غريب. في حلقة يركبون قطار أشباح ليصلوا إلى نادٍ لموسيقى الجاز بحثاً عن رجل غريب، واثنان من الأولاد يتشاجران ويعرقلان المهمة."
+  },
+  {
+    "id": "vague_en",
+    "text": "I remember someone wearing blue and running through a door. What cartoon is it?",
+    "clarify": true
+  },
+  {
+    "id": "vague_fr",
+    "text": "Je cherche le dessin animé où un enfant tombe dans l'eau et son ami le sauve. Je ne me souviens de rien d'autre.",
+    "clarify": true
+  },
+  {
+    "id": "vague_ar",
+    "text": "أتذكر كرتون فيه ولد خائف في ممر مظلم ثم فتح باباً. ما اسمه؟",
+    "clarify": true
+  },
+  {
+    "id": "mixed",
+    "text": "I think it was about a teenage robot girl who wanted to go to high school, but the scene I remember is her turning into a real dragon and enrolling in a school of wizards. I'm not sure if I'm mixing two cartoons.",
+    "clarify": true
+  }
+]
