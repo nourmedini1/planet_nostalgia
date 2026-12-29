@@ -1,3 +1,4 @@
+import { preferenceRoutes } from "@/lib/preferences"
 import { socialRoutes } from "@/lib/social"
 import { authRoutes } from "@/lib/auth"
 import { ZodError } from "zod"
@@ -29,6 +30,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     if (auth) return auth
     const social = await socialRoutes(req, path)
     if (social) return social
+    const preference = await preferenceRoutes(req, path)
+    if (preference) return preference
     return json({ detail: "Route not found." }, 404)
   } catch (error) {
     if (error instanceof HttpError) return json({ detail: error.message }, error.status)
