@@ -1,3 +1,4 @@
+import { catalogRoutes } from "@/lib/catalog"
 import { preferenceRoutes } from "@/lib/preferences"
 import { socialRoutes } from "@/lib/social"
 import { authRoutes } from "@/lib/auth"
@@ -32,6 +33,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     if (social) return social
     const preference = await preferenceRoutes(req, path)
     if (preference) return preference
+    const catalog = await catalogRoutes(req, path)
+    if (catalog) return catalog
     return json({ detail: "Route not found." }, 404)
   } catch (error) {
     if (error instanceof HttpError) return json({ detail: error.message }, error.status)
