@@ -91,7 +91,7 @@ export async function indexShow(show: Row, characters: Row[], signal?: AbortSign
     descriptions.en,
     descriptions.fr,
     descriptions.ar,
-    Object.values(descriptions)[0],
+    Object.values(descriptions).find(Boolean),
   ]))
     if (d) add(show.title + ". " + d)
   for (const c of characters)
@@ -104,7 +104,9 @@ export async function indexShow(show: Row, characters: Row[], signal?: AbortSign
       )
   if (!entries.length) add(show.title)
   if (images)
-    for (const c of characters.slice(0, Number(process.env.MAX_IMAGES_PER_SHOW || 20))) {
+    for (const c of characters
+      .filter((c) => c.images?.some((i: Row) => i.kind === "character" && i.url))
+      .slice(0, Number(process.env.MAX_IMAGES_PER_SHOW || 20))) {
       const portrait = c.images?.find((i: Row) => i.kind === "character")
       if (portrait)
         entries.push({
@@ -145,7 +147,7 @@ export async function semanticSearch(query: string, limit: number, signal?: Abor
     { query: await embed(query, signal), limit: Math.max(50, limit), with_payload: true },
     signal,
   )
-  const top = new Map<string, { show_id: string; score: number; character_id?: string }>()
+  const top = new Map<string, { show_id: string; score: number; character_id?: string; kind?: string }>()
   for (const p of result?.points || [])
     if (!top.has(p.payload.show_id)) top.set(p.payload.show_id, { ...p.payload, score: p.score })
   return [...top.values()].slice(0, limit)

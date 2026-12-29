@@ -24,6 +24,7 @@ const id = z.string().min(1).max(150)
 const show = z.object({ show_id: id })
 const filters = z.object({
   genre: z.string().max(80).optional(),
+  network: z.string().max(100).optional(),
   country: country.optional(),
   broadcast_country: country.optional(),
   language: z

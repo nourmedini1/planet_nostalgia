@@ -12,6 +12,7 @@ import {
   getBundle,
   plain,
   providerRequest,
+  searchProvider,
   source,
   wikiAliases,
   type Provider,
@@ -124,7 +125,9 @@ export function normalizeBundle(provider: Provider, bundle: Row) {
         `tvmaze:character:${c.id}:${sid}`,
         c.name,
         a ? [{ name: a.name, provider_id: String(a.id), image: a.image?.original }] : [],
-        c.image?.original || c.image?.medium,
+        [c.image?.original, c.image?.medium].find(
+          (picture) => picture && ![a?.image?.original, a?.image?.medium].includes(picture),
+        ),
         source(provider, "character:" + c.id, c.url || r.url),
         { tvmaze: String(c.id) },
       )
@@ -187,7 +190,7 @@ export async function characters(show_id: string) {
   return (await db())
     .collection("characters")
     .find({ show_id }, { projection })
-    .sort({ "images.0.kind": -1 })
+    .sort({ "images.0.kind": -1, _id: 1 })
     .limit(200)
     .toArray()
 }
@@ -223,6 +226,10 @@ export async function saveBundle(
     if (old.external_ids?.tmdb && !show.external_ids.tmdb) {
       show.title = old.title
       show.original_title = old.original_title
+      // Keep the display dates and synopsis together with the preferred source.
+      for (const key of ["first_air_date", "end_date", "status", "adult"]) show[key] = old[key] ?? show[key]
+      for (const [lang, value] of Object.entries(old.descriptions || {}))
+        if (value) show.descriptions[lang] = value
     }
     for (const key of ["first_air_date", "end_date", "status", "adult"]) show[key] ??= old[key] ?? null
     for (const key of ["genres", "countries", "languages", "broadcast_countries", "networks"])
@@ -253,23 +260,28 @@ export async function saveBundle(
         updateOne: { filter: { key }, update: { $setOnInsert: { key, show_id: id } }, upsert: true },
       })),
     )
-    if (characters.length)
-      await store.collection("characters").bulkWrite(
+    if (characters.length) {
+      const cast = store.collection("characters")
+      const existing = await cast
+        .find({ id: { $in: characters.map((c) => c.id) } }, { projection: { id: 1, sources: 1 } })
+        .toArray()
+      const refs = new Map(existing.map((c) => [c.id, c.sources ?? []]))
+      await cast.bulkWrite(
         characters.map((char) => {
-          const { sources, ...fields } = char
+          const sources = mergeBy([...(refs.get(char.id) ?? []), ...char.sources], "id")
           return {
             updateOne: {
               filter: { id: char.id },
               update: {
-                $set: { ...fields, show_id: id },
+                $set: { ...char, show_id: id, sources },
                 $setOnInsert: { traits: [], aliases: [], description: null },
-                $addToSet: { sources: { $each: sources } },
               },
               upsert: true,
             },
           }
         }),
       )
+    }
     if (episodes.length)
       await store.collection("episodes").bulkWrite(
         episodes.map((ep: Row) => ({
@@ -299,7 +311,26 @@ export async function importShow(provider: Provider, id: string, ctx?: ToolConte
       show.sources.push(source("wikidata", wiki.id, "https://www.wikidata.org/wiki/" + wiki.id))
     }
   }
-  const record = await saveBundle(bundle, ctx)
+  let record = await saveBundle(bundle, ctx)
+  // TMDB provides voice credits but no character portraits. Only attach TVmaze
+  // credits after resolving and checking the exact IMDb identifier on both sides.
+  if (provider === "tmdb" && !record.external_ids?.tvmaze && /^tt\d+$/.test(record.external_ids?.imdb)) {
+    const timeout = AbortSignal.timeout(6000)
+    const signal = ctx ? AbortSignal.any([ctx.signal, timeout]) : timeout
+    try {
+      const imdb = record.external_ids.imdb
+      const choices = await searchProvider("tvmaze", record.title, signal)
+      const candidate = choices.find((row) => row.externals?.imdb === imdb)
+      if (candidate) {
+        const linked = await getBundle("tvmaze", String(candidate.id), signal)
+        if (linked.show.externals?.imdb === imdb)
+          record = await saveBundle(normalizeBundle("tvmaze", linked), ctx)
+      }
+    } catch {
+      ctx?.signal.throwIfAborted()
+      // A missing or conflicting second listing must not erase verified TMDB data.
+    }
+  }
   if (index && process.env.OPENROUTER_API_KEY) {
     await ctx?.check()
     await indexShow(record, await characters(record.id), ctx?.signal).catch(() =>

@@ -39,6 +39,7 @@ function similarity(query: string) {
 export function matchesFilters(show: Row, filters: Row = {}) {
   for (const [key, field] of Object.entries({
     genre: "genres",
+    network: "networks",
     country: "countries",
     broadcast_country: "broadcast_countries",
     language: "languages",
@@ -97,7 +98,7 @@ export async function searchCatalog(
       byShow.set(char.show_id, group)
     }
   }
-  const dense = new Map<string, { show_id: string; score: number; character_id?: string }>()
+  const dense = new Map<string, { show_id: string; score: number; character_id?: string; kind?: string }>()
   if (q && process.env.OPENROUTER_API_KEY) {
     try {
       const hits = await semanticSearch(query, 60, signal)
@@ -134,7 +135,7 @@ export async function searchCatalog(
       if (overlap >= 0.35) supporting_clues.push("Synopsis or character details")
       if (semantic && semantic.score > 0.45)
         supporting_clues.push(
-          semantic.character_id ? "Visual similarity (inferred)" : "Related plot or character",
+          semantic.kind === "character_image" ? "Visual similarity (inferred)" : "Related plot or character",
         )
       if (clues?.network && show.networks?.some((n: string) => similarity(clues.network)(n) >= 0.75)) {
         supporting_clues.push("Broadcast network")

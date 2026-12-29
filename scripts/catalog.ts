@@ -4,13 +4,27 @@ import { characters, importShow, projection } from "../lib/catalog/records"
 import { normalize } from "../lib/catalog/search"
 import { searchProvider, type Provider } from "../lib/catalog/providers"
 import seeds from "../lib/catalog/seed_titles.json"
-import { indexShow } from "../lib/vectors"
+import { indexMemory, indexShow } from "../lib/vectors"
 
 async function main() {
   const args = process.argv.slice(2)
   const limit = args.includes("--limit") ? Number(args[args.indexOf("--limit") + 1]) : 100000
   if (!Number.isSafeInteger(limit) || limit < 1) throw Error("Use a positive integer for --limit.")
   const store = await db()
+  if (args[0] === "memory") {
+    if (!process.env.OPENROUTER_API_KEY) throw Error("OPENROUTER_API_KEY is required for memory.")
+    let count = 0
+    for await (const row of store
+      .collection("episodic_memory")
+      .find({ "payload.user_id": { $type: "string" }, text: { $type: "string" } })
+      .sort({ id: 1 })
+      .limit(limit)) {
+      await indexMemory(row)
+      count++
+    }
+    console.log("Indexed", count, "memory records.")
+    return
+  }
   if (args[0] === "reindex") {
     if (!process.env.OPENROUTER_API_KEY) throw Error("OPENROUTER_API_KEY is required for reindex.")
     for await (const show of store
@@ -29,7 +43,7 @@ async function main() {
     return
   }
   if (args[0] !== "seed")
-    throw Error("Use seed [--limit N], import PROVIDER ID or reindex [--images] [--limit N].")
+    throw Error("Use seed [--limit N], import PROVIDER ID, memory or reindex [--images] [--limit N].")
   const provider = process.env.TMDB_READ_TOKEN ? "tmdb" : "tvmaze"
   let imported = 0
   for (const { query, year } of seeds.slice(0, limit)) {

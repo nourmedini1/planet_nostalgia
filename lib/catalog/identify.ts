@@ -35,10 +35,11 @@ const ranking = z.object({
 const planPrompt = `Identify the animated series from a memory. Return this JSON shape exactly:
 {"title_queries":["possible original title"],"web_query":"6-12 keywords","precision_query":"two unusual quoted details and animated series","needs_more_clues":false,"follow_up":"","scene_clues":["a specific event"],"retrieval_terms":["short phrase"],"season_numbers":[1]}.
 Suggest up to 3 plausible titles to verify against real listings. Consider relevant titles from web leads, retaining strong initial hypotheses. For a premise, use empty scene_clues. For a specific event, preserve the event and translate 5-10 distinctive search terms into English for episode lookup. Include explicitly remembered seasons only.
-A teenage robot girl is distinctive. A generic color, a child falling into water or a person opening a door alone isn't. For vague or conflicting memories set needs_more_clues, ask one short focused question in the user's language and leave title_queries empty. Never use a noisy search result as proof.`
+For precision_query use the words cartoon episode plus exactly three separately quoted single nouns taken from the memory in English. Choose the initial problem, the final location or outcome and one important object, in that order. Omit guessed titles and extra words.
+Distinctive occupations, relationships, goals and combinations of clues can establish a premise. Common actions or colors alone are insufficient. For vague or conflicting memories set needs_more_clues, ask one short focused question in the user's language and leave title_queries empty. Never use a noisy search result as proof.`
 const rankPrompt = `Compare these candidate cartoons and their supplied evidence to the memory. Return JSON in this exact shape:
 {"matches":[{"candidate_id":"...","evidence_id":"...","evidence_quote":"...","supporting_clues":["..."],"conflicting_clues":[],"fit":"strong","central_clue_support":"distinctive","scene_support":"supported"}],"follow_up":""}.
-At most three ranked distinct shows. Only include meaningful, distinctive matches, or return an empty array. Duplicate listings do not establish a remake. Select one source per likely series. Copy a verbatim substring of 8+ characters from the text of a single cited evidence item. For scenes, cite a matching episode. A similar premise, genre, color or generic setting is not proof of a scene. Mark scene_support supported, partial, unverified or not_applicable. A conflict or incomplete scene makes fit possible, never strong. Do not ignore contradictions. A robot boy is not a robot girl. Unknown details are not contradictions. For uncertainty ask one targeted question in the user's language without guessing a title. Explain supporting and conflicting clues in that language.`
+At most three ranked distinct shows. Only include meaningful, distinctive matches, or return an empty array. Duplicate listings do not establish a remake. Select one source per likely series. Copy a verbatim substring of 8+ characters from the text of a single cited evidence item. For scenes, cite a matching episode. A similar premise, genre, color or generic setting is not proof of a scene. Mark scene_support supported, partial, unverified or not_applicable. A conflict or incomplete scene makes fit possible, never strong. Do not ignore contradictions. Unknown details are not contradictions. For uncertainty ask one short targeted question in the user's language without guessing a title, prefacing it with a report, or mentioning evidence. Explain supporting and conflicting clues in that language.`
 
 function anchors(text: string, terms: string[]) {
   const words = new Set(normalize(text).split(" "))
@@ -119,7 +120,7 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
   const local = await searchCatalog(query, clues.filters, 3, 0, signal, clues)
   if (!process.env.ANTHROPIC_API_KEY) return local.needs_clarification ? clarify() : local
 
-  let plan = planSchema.parse(await askJSON(planPrompt, { clues, language }, signal))
+  let plan = planSchema.parse(await askJSON(planPrompt, { clues, language }, signal, undefined, planSchema))
   if (plan.needs_more_clues) return clarify(plan.follow_up)
   let follow_up = plan.follow_up
   const scene = plan.scene_clues.length > 0
@@ -146,18 +147,22 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
         planPrompt,
         { clues, language, initial_hypotheses: initial.title_queries, web_leads: leads },
         signal,
+        undefined,
+        planSchema,
       ),
     )
     plan.title_queries = unique([...plan.title_queries, ...initial.title_queries]).slice(0, 3)
     if (scene && !plan.scene_clues.length) plan.scene_clues = initial.scene_clues
   }
+  // Preserve independent title hypotheses when web snippets favor a different series.
+  const firstIdeas = plan.title_queries
   if (scene) await research()
   if (plan.needs_more_clues) return clarify(plan.follow_up)
   let matches: Row[] = []
   for (let attempt = 0; attempt < 2; attempt++) {
-    const titles = unique<string>([clues.title, ...plan.title_queries])
-      .slice(0, 3)
+    const titles = unique<string>([clues.title, ...plan.title_queries, ...firstIdeas])
       .filter((t) => !searched.has(t))
+      .slice(0, 3)
     const discoveries = await Promise.all(titles.map((t) => discover(t.slice(0, 200), signal)))
     for (const [i, batch] of discoveries.entries()) {
       searched.add(titles[i])
@@ -204,6 +209,32 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
         if (r.cast && !r.evidence.some((e: Row) => e.kind === "cast"))
           r.evidence.push({ id: r.candidate_id + ":cast", kind: "cast", text: r.cast, sources: r.sources })
       }
+      // A title search returns a plot but generally omits the character list.
+      // Verify names against actual credits before ranking a remembered character.
+      if (!scene && (clues.character_name || clues.appearance)) {
+        await Promise.all(
+          rows
+            .filter((r) => r.provider === "tvmaze" && !r.cast && !r.checked)
+            .slice(0, 3)
+            .map(async (r) => {
+              r.checked = true
+              try {
+                const cast = await providerRequest("tvmaze", "/shows/" + r.external_id + "/cast", signal)
+                const names = unique<string>(cast.map((credit: Row) => credit.character?.name)).slice(0, 30)
+                if (names.length)
+                  r.evidence.push({
+                    id: r.candidate_id + ":cast",
+                    kind: "cast",
+                    text: names.join(", "),
+                    sources: r.sources,
+                  })
+              } catch {
+                signal.throwIfAborted()
+                errors.push("characters")
+              }
+            }),
+        )
+      }
       if (scene)
         await Promise.all(
           rows
@@ -229,14 +260,32 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
         rankPrompt,
         { clues, language, scene_clues: plan.scene_clues, candidates: evidence },
         signal,
+        undefined,
+        ranking,
       )
       const verified = verifyMatches(raw, candidates, plan)
       matches = verified.matches
       follow_up = verified.follow_up || follow_up
     }
-    if (scene || attempt || matches.some((m) => m.fit === "strong") || !process.env.SERPER_API_KEY) break
-    await research()
-    if (!plan.title_queries.some((q) => !searched.has(q))) break
+    if (attempt || matches.some((m) => m.fit === "strong")) break
+    if (scene) {
+      const alternate = await askJSON(
+        planPrompt +
+          " None of the excluded titles had the described episode. Consider the setting and recurring situation rather than just individual words. Propose different shows, and make a web query using two rare events without any title.",
+        { clues, language, excluded: [...searched] },
+        signal,
+        undefined,
+        planSchema,
+      )
+      const revised = planSchema.parse(alternate)
+      if (revised.needs_more_clues) break
+      plan = { ...revised, scene_clues: plan.scene_clues }
+      if (process.env.SERPER_API_KEY) {
+        plan.precision_query = plan.web_query
+        await research()
+      }
+    } else if (process.env.SERPER_API_KEY) await research()
+    if (![...firstIdeas, ...plan.title_queries].some((q) => !searched.has(q))) break
   }
 
   const results: Row[] = []
