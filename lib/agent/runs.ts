@@ -107,6 +107,9 @@ export async function start(
     await owned("conversations", cid, userId)
     const owner = { conversation_id: cid, user_id: userId }
     const cancelling = stop.test(text)
+    const waiting = await store
+      .collection("activities")
+      .findOne({ ...owner, status: "active", waiting_for_clue: true })
     const quiz = await store.collection("quiz_sessions").findOne({ ...owner, status: "active" })
     if (resume) {
       const filter = { ...owner, id: resume, status: "paused" }
@@ -155,16 +158,24 @@ export async function start(
       created_at: now(),
     }
     await store.collection("runs").insertOne({ ...run })
-    await store
-      .collection("messages")
-      .insertOne({
-        id: randomUUID(),
-        conversation_id: cid,
-        role: "user",
-        content: text,
-        created_at: now(),
-        run_id: run.id,
+    // A new turn may arrive before Next starts the background callback.
+    if (!cancelling)
+      await store.collection("activities").insertOne({
+        ...owner,
+        id: run.id,
+        kind: "identify",
+        text,
+        status: "active",
+        updated_at: now(),
       })
+    await store.collection("messages").insertOne({
+      id: randomUUID(),
+      conversation_id: cid,
+      role: "user",
+      content: text,
+      created_at: now(),
+      run_id: run.id,
+    })
     const controller = new AbortController()
     handles.active.set(cid, { id: run.id, controller })
     await event(run, "started", { generation: run.generation })
@@ -186,7 +197,7 @@ export async function start(
         controller.signal.throwIfAborted()
       },
     }
-    return { run, execute: () => execute(run, text, ctx, controller, resume, runner) }
+    return { run, execute: () => execute(run, text, ctx, controller, resume, runner, waiting?.id) }
   })
 }
 
@@ -197,6 +208,7 @@ async function execute(
   controller: AbortController,
   resume: string | undefined,
   runner: Runner,
+  waitingId?: string,
 ) {
   const store = await db(),
     cid = ctx.conversationId
@@ -208,7 +220,6 @@ async function execute(
       await event(run, kind, data)
     })
   const owner = { conversation_id: cid, user_id: ctx.userId }
-  const saved = { ...owner, id: run.id, kind: "identify", text, status: "active", updated_at: now() }
   try {
     await ctx.check()
     let reply: Reply
@@ -220,10 +231,6 @@ async function execute(
         telemetry: {},
       }
     else {
-      await locked(cid, async () => {
-        await ctx.check()
-        await store.collection("activities").insertOne({ ...saved })
-      })
       if (runner === guide && (!process.env.ANTHROPIC_API_KEY || process.env.AGENT_MODE === "catalog"))
         fail(503, "Chat is offline. You can still browse the library.")
       reply = await runner(text, ctx, controller, emit, resume)
@@ -243,8 +250,19 @@ async function execute(
         .collection("activities")
         .updateOne(
           { id: run.id },
-          { $set: { status: reply.clarification ? "active" : "completed", updated_at: now() } },
+          {
+            $set: {
+              status: reply.clarification ? "active" : "completed",
+              waiting_for_clue: !!reply.clarification,
+              updated_at: now(),
+            },
+          },
         )
+      // A follow-up replaces its previous checkpoint. A different topic leaves it paused.
+      if (waitingId && !resume && reply.telemetry.tools?.some((t: Row) => t.name === "identify_show" && t.ok))
+        await store
+          .collection("activities")
+          .updateOne({ ...owner, id: waitingId, status: "paused" }, { $set: { status: "completed" } })
       if (resume)
         await store
           .collection("activities")
@@ -260,21 +278,19 @@ async function execute(
         created_at: now(),
       }
       await store.collection("messages").insertOne(msg)
-      await store
-        .collection("working_memory")
-        .updateOne(
-          { conversation_id: cid },
-          {
-            $set: {
-              ...owner,
-              latest_message_id: msg.id,
-              show_ids: reply.cards.map((c) => c.id),
-              language: ctx.language,
-              updated_at: now(),
-            },
+      await store.collection("working_memory").updateOne(
+        { conversation_id: cid },
+        {
+          $set: {
+            ...owner,
+            latest_message_id: msg.id,
+            show_ids: reply.cards.map((c) => c.id),
+            language: ctx.language,
+            updated_at: now(),
           },
-          { upsert: true },
-        )
+        },
+        { upsert: true },
+      )
       if (remember) await store.collection("episodic_memory").insertOne({ ...record })
       await event(run, "message", { text: reply.text })
       await finish(run, "completed", { telemetry: { ...reply.telemetry, ms: Date.now() - start } })
