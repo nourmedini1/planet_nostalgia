@@ -1,122 +1,58 @@
 # Planet Nostalgia
 
-A local cartoon discovery agent built with Jazzmine, Claude, Jev, FastAPI, MongoDB, Qdrant, and React. It supports English, French, and Arabic conversations.
+A school project for rediscovering animated series, sharing fan art and talking about shows. One Next.js app serves the website, account and community APIs, and the English, French and Arabic cartoon guide.
 
-The agent identifies half-remembered animated series, checks scene evidence, finds regional viewing options, recommends similar shows, summarizes community reviews, and runs scored quizzes. This is a noncommercial prototype with local test sessions, not production authentication.
+## Start locally
 
-## Repository layout
-
-```text
-backend/                 Python agent, domain tools, API, tests, and live evaluation scripts
-  src/planet_nostalgia/   Agent flows, providers, retrieval, quizzes, reviews, and run supervisor
-  tests/                 Automated regression tests
-  scripts/               Opt-in live checks
-  reports/               Generated local reports; ignored by Git
-frontend/                React chat, show cards, search, reviews, and quiz controls
-docs/                    Architecture, evaluation protocol, results, and source attribution
-compose.yaml             MongoDB and Qdrant with persistent local volumes
-.env.example             Configuration template with empty credential fields
-```
-
-## Run locally
-
-Requirements: Linux, Docker Engine with Compose, Python 3.13, [uv](https://docs.astral.sh/uv/), and Node.js 20.19+ or 22.12+. The agent mounts a private Unix socket into its Docker sandboxes; use a local Docker daemon.
-
-From the repository root:
+Use Node.js 22.18 or later, npm and Docker Compose. On a fresh clone, create your private configuration once.
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
-Edit `.env` before continuing:
+Set `MONGO_USER` and `MONGO_PASSWORD` in `.env`. The app builds the local connection string from those fields. Leave `MONGO_URI` empty unless you want an explicit connection string. If you have an existing Mongo volume, keep its original credentials, Compose project name and database name. Back up the volume before switching versions and stop any older backend that uses it.
 
-- Choose `MONGO_USER` and `MONGO_PASSWORD`, and set the matching `MONGO_URI` using the format shown in the template. URL-encode credentials if necessary.
-- Set `ANTHROPIC_API_KEY`, `TMDB_READ_TOKEN`, `SERPER_API_KEY`, and `OPENROUTER_API_KEY` for live conversations.
-- Set `AGENT_MODE=live` to enable the real agent. The default `catalog` mode exposes catalog tools without starting Claude chat.
+For the full demo, set `AGENT_MODE=live` and fill in the four keys in the same file. Only the server and import scripts read them.
 
-The backend reads this root `.env` regardless of whether it is launched from the root or `backend/`. API keys are used only by the backend. The example contains no working database password or API token.
+| Setting | Used for |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Claude Agent SDK, evidence checks, quiz generation, character imagery and personal picks |
+| `OPENROUTER_API_KEY` | Text and image embeddings, semantic memory and optional Jev routing |
+| `TMDB_READ_TOKEN` | Catalog metadata, translations and regional JustWatch listings |
+| `SERPER_API_KEY` | Search for obscure scenes and possible titles |
 
-Start the databases and backend:
-
-```bash
-docker compose up -d --wait
-cd backend
-uv sync --frozen
-uv run planet doctor
-uv run planet serve
-```
-
-In a second terminal, from the repository root:
+The template starts in `catalog` mode. You can browse, sign in, post and use TVmaze without AI keys. Choose an accessible model with `ANTHROPIC_MODEL`. Set `ROUTING_BACKEND=claude` to skip Jev. Live requests may incur charges. Keep provider credentials out of public environment variables.
 
 ```bash
-cd frontend
-npm ci
+docker compose up -d
+npm install
 npm run dev
 ```
 
-Open the [chat](http://127.0.0.1:5173) or [API documentation](http://127.0.0.1:8010/docs). Use `127.0.0.1` consistently for the local session cookie. Run only one backend worker, and stop any earlier process using ports 8010 or 5173 before starting another copy.
+Visit [Planet Nostalgia](http://localhost:3000), [the library](http://localhost:3000/library) or [Ask Nostalgia](http://localhost:3000/agent). Check [service health](http://localhost:3000/api/v1/health) if the data takes a moment to appear. MongoDB and Qdrant use persistent local volumes. Leave those volumes in place when stopping Docker Compose.
 
-MongoDB binds to localhost port 27027; Qdrant uses 6333 and 6334. `docker compose stop` preserves their volumes. Existing MongoDB volumes retain their original credentials; changing `.env` does not rotate them.
-
-## Catalog and retrieval
-
-Run these commands from `backend/` after configuration. Live ingestion, indexing, and model checks may make paid provider requests.
+If the library is empty, run the following in another terminal. The first command checks 100 curated titles and skips uncertain matches. The second needs OpenRouter and can make many paid requests. Add `--limit 5` for a small trial.
 
 ```bash
-uv run planet doctor --live
-uv run planet seed --limit 100
-uv run planet reindex --images
-uv run planet evaluate
+npm run catalog -- seed
+npm run catalog -- reindex --images
 ```
 
-The curated seed spans regions and decades. Imports are repeatable and merge records only through explicit provider identifiers. The Explore page searches imported records. Conversational identification also queries provider title catalogs and web evidence on demand.
+## Try the app
 
-TMDB and TVmaze supply titles, aliases, descriptions, posters, and available character/episode data. Specific scenes are checked against bounded episode summaries, not inferred from a general premise. Source gaps remain explicit. Weak or conflicting matches prompt clarification. See [source attribution and limitations](docs/SOURCES.md).
+1. Search the library, filter by release year or genre and open a show. Explore the cast, choose a viewing country or save the show to a watchlist.
+2. Register as a fan to rate shows, post, reply, like, repost or bookmark. Enable artist features from your profile to create private drafts, publish artwork and check the dashboard.
+3. Ask Nostalgia “I remember a robot teenager trying to fit in at school. What show was that?” Open the poster or expand the sources. Try an unclear memory to get a follow-up.
+4. Start a quiz, switch to another question, then resume. Stop cancels an active reply. Refreshing the page restores saved messages and reconnects to a running reply.
 
-OpenRouter's configured Gemini Embedding 2 model supports text and catalog-image retrieval in one vector space. This retrieves images; it does not generate them. Claude separately supplies labelled visual inferences. Actor portraits are never substituted for character images.
+## Code and API guide
 
-## Agent and application behavior
+- `app/` and `components/` contain the team’s pages and browser controls. `app/api/v1/[...path]/route.ts` dispatches same-origin requests in the Node.js runtime.
+- [Accounts and community](docs/SOCIAL.md) covers authentication, profiles, discussions, uploads, artists, watchlists and personalization. Uploaded images are re-encoded and stored in the ignored `.uploads/` directory. Back up that folder alongside MongoDB.
+- [Catalog and search](docs/CATALOG.md) explains filters, direct provider searches, repeatable imports and rebuilding both Qdrant indexes.
+- [Chat and quizzes](docs/CHAT.md) includes browser examples for messages, event replay, cancellation and scoring. The [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript) runs locally with 17 [custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools) and no built-in shell or filesystem tools. The server launches the SDK's local executable and needs a writable temporary directory.
+- [Validation](docs/VALIDATION.md) separates automated checks and live results. [Source credits](docs/SOURCES.md) cover provider terms, data sharing and availability links.
 
-- Jazzmine registers separate flows for identification, show information, recommendations, viewing options, community opinion, and quizzes.
-- Jev routes flows and activities through OpenRouter. Uncertain decisions fall back to Claude. Models are configurable in `.env`.
-- One run owns a conversation at a time. Topic changes pause activities; explicit cancellation revokes the run and its tool access. Saved activities resume only on request.
-- Generated sandbox scripts call a private, capability-scoped gateway. They do not receive provider credentials or the Docker socket.
-- Quizzes use retrieved evidence, hide answer keys, score on the server, and reject duplicate score mutations. Episode-specific quizzes respect viewing progress.
-- Review summaries use this platform's reviews, state their sample size, and avoid consensus claims for sparse feedback.
-- The React chat includes sources, persistent poster cards, Stop/Resume, quizzes, show details, filters, ratings, and comments. Stream recovery retrieves an existing run without reposting the user's message.
+This is a local, noncommercial demo. Run one Next.js server per database. Conversation locks and cancellation handles live in that process. After a restart, the first chat request marks unfinished runs interrupted and pauses active activities. MongoDB retains history, quizzes and checkpoints. The app does not require an additional API server or AI container.
 
-See [architecture](docs/ARCHITECTURE.md) for boundaries and data flow.
-
-## Tests and evaluation
-
-With local MongoDB and Qdrant available, run:
-
-```bash
-cd backend
-uv run pytest -q -rs
-```
-
-Backend fixture tests use isolated temporary databases and do not require live AI keys. For an authenticated MongoDB, export `MONGO_URI` in the test shell; the fixture settings deliberately ignore `.env` to avoid loading live provider credentials.
-
-From `frontend/`:
-
-```bash
-npm test
-npm run build
-```
-
-Optional live checks, from `backend/`:
-
-```bash
-uv run planet tools-smoke
-uv run planet sandbox-smoke
-uv run planet framework-smoke
-uv run python scripts/live_scene_acceptance.py megas oban --report my-scenes
-uv run python scripts/live_scene_acceptance.py vague_en vague_fr vague_ar mixed --report my-ambiguity-checks
-```
-
-The smoke commands distinguish fixture responses from actual provider behavior. Live scripts require configured keys and can make paid calls. Generated reports remain local and ignored by Git.
-
-The earlier hard-scene development evaluation identified six of eight cases in the latest recorded observations; two remained unresolved and asked follow-up questions. That result is below the original 80% target for this harder set. See the [validation summary](docs/VALIDATION.md) and [evaluation protocol](docs/EVALUATION.md). Historical live results are not a claim that provider access was retested during repository publication.
-
-Production accounts, public deployment, comprehensive worldwide episode coverage, and commercial distribution are deferred.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Availability data from JustWatch via TMDB. TVmaze data is provided under CC BY-SA.
