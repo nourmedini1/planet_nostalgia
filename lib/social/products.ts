@@ -101,6 +101,7 @@ export async function watchlist(req: Request, show_id?: string) {
     return json({ items, limit, offset })
   }
   if (!show_id) return
+  if (req.method === "GET") return json({ show_id, saved: Boolean(await rows.findOne({ user_id, show_id })) })
   if (req.method === "POST") {
     if (!(await store.collection("shows").findOne({ id: show_id }))) fail(404, "Show not found.")
     const item = await rows.findOneAndUpdate(

@@ -79,7 +79,17 @@ export async function reviewRoutes(req: Request, path: string[], viewer?: string
     const reviews = await Promise.all(
       result.reviews.map((row) => contentCard("review", { ...row, user_id: row.author.id }, viewer)),
     )
-    return json({ ...result, reviews })
+    const viewer_review = viewer
+      ? await (
+          await db()
+        )
+          .collection("reviews")
+          .findOne(
+            { show_id, user_id: viewer, is_test: false },
+            { projection: { _id: 0, rating: 1, comment: 1, language: 1, contains_spoilers: 1 } },
+          )
+      : null
+    return json({ ...result, reviews, viewer_review })
   }
   if (req.method === "PUT" && action === "review") {
     const { id: user_id } = await account(req)
