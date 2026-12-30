@@ -80,18 +80,21 @@ const GUEST_ITEMS = [
 const USER_ITEMS = [
   { label: "Profile", href: "/profile" },
   { label: "Watchlist", href: "/watchlist" },
+  { label: "Posts", href: "/posts" },
   { label: "AI Agent", href: "/quiz" },
   { label: "Random suggestions", href: "/random" }
 ];
 
 const ARTIST_ITEMS = [
   { label: "Profile", href: "/profile" },
-  { label: "Posts", href: "/library" },
+  { label: "Posts", href: "/posts" },
   { label: "Saved Posts", href: "/library" },
   { label: "Watchlist", href: "/watchlist" },
   { label: "Reposts", href: "/library" },
+  { label: "Archived work", href: "/works" },
   { label: "AI Agent", href: "/quiz" },
-  { label: "Random suggestions", href: "/random" }
+  { label: "Random suggestions", href: "/random" },
+  { label: "Dashboard", href: "/dashboard" }
 ];
 
 export default function RetroSidebar() {
