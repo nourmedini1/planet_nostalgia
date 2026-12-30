@@ -31,6 +31,13 @@ dist/
 .coverage
 htmlcov/
 .DS_Store
+.next/
+out/
+build/
+.idea/
+.vscode/
+*.DS_Store
+.env*.local
 
 # Reports may contain local conversations and provider responses.
 backend/reports/*
