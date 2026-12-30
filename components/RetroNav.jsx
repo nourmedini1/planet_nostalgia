@@ -83,7 +83,7 @@ export default function RetroNav({ mode = "app", hideHome = false }) {
           <span className="asterisk">✻</span>
           <span>Planet Nostalgia</span>
         </Link>
-
+        
         {!hideHome && (
           <Link href="/" className="pn-nav-btn">
             Home

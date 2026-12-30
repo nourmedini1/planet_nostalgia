@@ -1,2 +1,2 @@
-import Home from "../../components/Home";
-export default function Page() { return <Home start="Library" />; }
+import Library from "../../components/Library";
+export default function Page() { return <Library start="Library" />; }

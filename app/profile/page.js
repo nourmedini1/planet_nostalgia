@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import RetroNav from "../../components/RetroNav";
+import RetroSidebar from "../../components/RetroSidebar";
 
-const menu = ["Profil", "Posts", "Saved Postes", "Watchlist", "Reposts", "Archived work", "Dashboard", "Stories", "AI Agent", "Random suggestions"];
 
 const css = `
  @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@400;600&display=swap');
@@ -145,23 +146,21 @@ export default function Profile() {
     if (file) setPhoto(URL.createObjectURL(file));
   }
 
+  const [role, setRole] = useState(null);
+
+  useEffect(() => {
+    setRole(localStorage.getItem("planet_nostalgia_role"));
+  }, []);
+
+
   return (
     <div className="profile">
+      <RetroNav mode={role ? "app" : "logged-out"} />
       <style>{css}</style>
 
-      <header className="bar">
-        <span><span className="spin">✻</span> Planet Nostalgia</span>
-        <Link href="/" className="btn">Home</Link>
-        <Link href="/library" className="push">Library</Link>
-        <Link href="/logout" className="btn">Log out</Link>
-      </header>
-
       <div className="body">
-        <aside className="side">
-          {menu.map((item) => (
-            <button key={item} className="btn">{item}</button>
-          ))}
-        </aside>
+        <RetroSidebar />
+
 
         <main className="main">
           <h1>Profil</h1>
@@ -171,6 +170,13 @@ export default function Profile() {
           <button className="btn" onClick={() => setMessage("Yay! Changes were Saved succesfully")}>Save Changes</button>
           <button className="btn pink" onClick={() => setMessage("To another Time !")}>Delete Account</button>
           <p aria-live="polite">{message}</p>
+          {role !== "artist" ? (
+            <Link href="/payment" className="btn">
+              Become an artist
+            </Link>
+          ) : (
+            <span className="btn pink">Artist Pass Active</span>
+          )}
         </main>
 
         <div className="right">

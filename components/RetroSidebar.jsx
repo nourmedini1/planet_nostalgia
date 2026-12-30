@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +11,31 @@ const sidebarStyles = `
     gap: 14px;
     width: 170px;
     flex-shrink: 0;
+  }
+  .pn-role-badge {
+    text-align: center;
+    border: 3px solid #2b1b5a;
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-family: 'Chewy', cursive;
+    font-size: 1.15rem;
+    box-shadow: 3px 3px 0 #2b1b5a;
+    user-select: none;
+    letter-spacing: 0.5px;
+    text-transform: capitalize;
+  }
+  .pn-role-badge.guest {
+    background: #d4d4db;
+    color: #2b1b5a;
+  }
+  .pn-role-badge.user {
+    background: #3ed6c4;
+    color: #2b1b5a;
+  }
+  .pn-role-badge.artist {
+    background: #ff7eb6;
+    color: #ffffff;
+    -webkit-text-stroke: 0.5px #2b1b5a;
   }
   .pn-side-btn {
     display: inline-block;
@@ -45,10 +71,23 @@ const sidebarStyles = `
   }
 `;
 
-const NAV_ITEMS = [
-  { label: "Profil", href: "/profile" },
+const GUEST_ITEMS = [
+  { label: "Watchlist", href: "/login" },
+  { label: "AI Agent", href: "/quiz" },
+  { label: "Random suggestions", href: "/random" }
+];
+
+const USER_ITEMS = [
+  { label: "Profile", href: "/profile" },
+  { label: "Watchlist", href: "/watchlist" },
+  { label: "AI Agent", href: "/quiz" },
+  { label: "Random suggestions", href: "/random" }
+];
+
+const ARTIST_ITEMS = [
+  { label: "Profile", href: "/profile" },
   { label: "Posts", href: "/library" },
-  { label: "Saved Postes", href: "/library" },
+  { label: "Saved Posts", href: "/library" },
   { label: "Watchlist", href: "/watchlist" },
   { label: "Reposts", href: "/library" },
   { label: "AI Agent", href: "/quiz" },
@@ -57,12 +96,35 @@ const NAV_ITEMS = [
 
 export default function RetroSidebar() {
   const pathname = usePathname();
+  const [role, setRole] = useState(null); // null = guest, "user", or "artist"
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const savedRole = localStorage.getItem("planet_nostalgia_role");
+    setRole(savedRole);
+    setMounted(true);
+  }, [pathname]);
+
+  const activeRole = role === "artist" || role === "user" ? role : "guest";
+
+  const navItems =
+    activeRole === "artist"
+      ? ARTIST_ITEMS
+      : activeRole === "user"
+      ? USER_ITEMS
+      : GUEST_ITEMS;
 
   return (
     <>
       <style>{sidebarStyles}</style>
       <aside className="pn-side-menu" aria-label="Nostalgia Navigation">
-        {NAV_ITEMS.map((item) => {
+        {mounted && (
+          <div className={`pn-role-badge ${activeRole}`}>
+            Role: {activeRole}
+          </div>
+        )}
+
+        {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link

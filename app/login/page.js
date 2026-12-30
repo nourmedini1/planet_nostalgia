@@ -160,8 +160,12 @@ export default function LoginPage() {
       return;
     }
     if (typeof window !== "undefined") {
-      localStorage.setItem("planet_nostalgia_user", identity.trim());
+        const existingRole = localStorage.getItem("planet_nostalgia_role");
+        if (!existingRole) {
+            localStorage.setItem("planet_nostalgia_role", "user");
+        }
     }
+
     setFeedback("Yay! Connected successfully. Returning to base...");
     setTimeout(() => {
     window.location.href = "/library";
