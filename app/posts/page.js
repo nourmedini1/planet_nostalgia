@@ -14,10 +14,18 @@ const firstPosts = [
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@400;600&display=swap');
   body { margin: 0; }
-  .page { --ink: #2b1b5a; box-sizing: border-box; min-height: 100vh; padding: 24px; color: var(--ink); font-family: Fredoka, sans-serif;
-    background: #fbf5e0 radial-gradient(#f3dfa0 18%, transparent 20%); background-size: 28px 28px; }
-  .btn, .page input, .post { border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
-  .btn { font: 1.1rem Chewy, cursive; background: #ffe45c; color: var(--ink); border-radius: 16px; padding: 7px 18px; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s; }
+  .page { --ink: #2b1b5a;
+   box-sizing: border-box;
+    min-height: 100vh; padding: 24px;
+    color: var(--ink); font-family: Fredoka, sans-serif;
+    background: #fbf5e0 radial-gradient(#f3dfa0 18%, transparent 20%);
+    background-size: 28px 28px; }
+  .btn, .page input, .post {
+   border: 3px solid var(--ink);
+   box-shadow: 4px 4px 0 var(--ink); }
+  .btn { font: 1.1rem Chewy, cursive;
+   background: #ffe45c;
+  color: var(--ink); border-radius: 16px; padding: 7px 18px; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s; }
   .btn:hover { background: #ff7eb6; transform: translateY(-3px) rotate(-2deg); }
   .btn.on { background: #3ed6c4; animation: pop .3s; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; background: #2e3085; color: #fff; border-radius: 22px; padding: 12px 18px; font-family: Chewy, cursive; }

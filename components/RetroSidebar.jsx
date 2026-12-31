@@ -82,7 +82,9 @@ const USER_ITEMS = [
   { label: "Watchlist", href: "/watchlist" },
   { label: "Posts", href: "/posts" },
   { label: "AI Agent", href: "/quiz" },
-  { label: "Random suggestions", href: "/random" }
+  { label: "Random suggestions", href: "/random" },
+{ label: "Reposts", href: "/reposts" },
+  { label: "Liked Posts", href: "/liked" },
 ];
 
 const ARTIST_ITEMS = [
@@ -94,7 +96,9 @@ const ARTIST_ITEMS = [
   { label: "Archived work", href: "/works" },
   { label: "AI Agent", href: "/quiz" },
   { label: "Random suggestions", href: "/random" },
-  { label: "Dashboard", href: "/dashboard" }
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Reposts", href: "/reposts" },
+  { label: "Liked Posts", href: "/liked" },
 ];
 
 export default function RetroSidebar() {

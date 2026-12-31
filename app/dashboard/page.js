@@ -14,27 +14,182 @@ const firstWorks = [
 
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@400;600&display=swap');
-  body { margin: 0; }
-  .page { --ink: #2b1b5a; box-sizing: border-box; min-height: 100vh; padding: 24px; color: var(--ink); font-family: Fredoka, sans-serif;
-    background: #fbf5e0 radial-gradient(#f3dfa0 18%, transparent 20%); background-size: 28px 28px; }
-  .btn, .stat, .card { border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
-  .btn { font: 1.1rem Chewy, cursive; background: #ffe45c; color: var(--ink); border-radius: 16px; padding: 7px 18px; text-align: center; text-decoration: none; cursor: pointer; transition: transform .12s; }
-  .btn:hover { transform: translateY(-3px) rotate(-2deg); }
-  .pink { background: #ffa6aa; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; background: #2e3085; color: #fff; border-radius: 22px; padding: 12px 18px; font-family: Chewy, cursive; }
-  .push { margin-left: auto; color: #fff; text-decoration: none; }
-  .body { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 28px; }
-  .side { display: flex; flex-direction: column; gap: 14px; width: 160px; }
-  .main { flex: 1; min-width: 260px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px; }
-  .stat { background: #ffe45c; border-radius: 34px; padding: 18px; text-align: center; font: 1.2rem Chewy, cursive; animation: pop .5s; }
-  .stat span { display: block; font-size: 2rem; }
-  .page h2 { font-family: Chewy, cursive; }
-  .grid { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-  .card { width: 220px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: #fff; border-radius: 22px; padding: 16px; }
-  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #ddd; border-radius: 12px; }
-  .card ul { margin: 0; padding-left: 18px; }
-  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  /* Base & Page Layout */
+body {
+  margin: 0;
+}
+
+.page {
+  --ink: #2b1b5a;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px;
+  color: var(--ink);
+  font-family: Fredoka, sans-serif;
+  background: #fbf5e0 radial-gradient(#f3dfa0 18%, transparent 20%);
+  background-size: 28px 28px;
+}
+
+/* Shared Border & Shadow */
+.btn,
+.page input,
+.post {
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* Buttons */
+.btn {
+  font: 1.1rem Chewy, cursive;
+  background: #ffe45c;
+  color: var(--ink);
+  border-radius: 16px;
+  padding: 7px 18px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+
+.btn:hover {
+  background: #ff7eb6;
+  transform: translateY(-3px) rotate(-2deg);
+}
+
+.btn.on {
+  background: #3ed6c4;
+  animation: pop 0.3s;
+}
+
+/* Top Navigation Bar */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  background: #2e3085;
+  color: #fff;
+  border-radius: 22px;
+  padding: 12px 18px;
+  font-family: Chewy, cursive;
+}
+
+.push {
+  margin-left: auto;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* Main Content Columns */
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  margin-top: 28px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 160px;
+}
+
+.feed {
+  flex: 1;
+  min-width: 260px;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 24px;
+  flex: 1;
+  min-width: 200px;
+}
+
+/* Posts & Inputs */
+.post {
+  background: #fff;
+  border-radius: 22px;
+  padding: 18px;
+  animation: pop 0.4s;
+}
+
+.post img,
+.post video {
+  display: block;
+  max-width: 100%;
+  margin: 12px auto;
+  border-radius: 14px;
+}
+
+.text {
+  background: #e4e0f5;
+  border-radius: 24px;
+  padding: 14px 20px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.page input {
+  flex: 1;
+  min-width: 140px;
+  border-radius: 30px;
+  padding: 8px 14px;
+  font: inherit;
+}
+
+/* Comments & Replies */
+.comment {
+  margin-top: 12px;
+}
+
+.reply {
+  margin: 6px 0 0 28px;
+  border-left: 3px solid #ff7eb6;
+  padding-left: 10px;
+}
+
+.small {
+  background: none;
+  border: 0;
+  color: #2e3085;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Sticky Panda */
+.panda {
+  position: sticky;
+  top: 24px;
+  width: 100%;
+  max-width: 320px;
+  animation: float 4s ease-in-out infinite;
+}
+
+/* Animations */
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-12px);
+  }
+}
 `;
 
 export default function Dashboard() {
