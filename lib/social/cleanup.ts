@@ -40,7 +40,17 @@ export async function deleteAccount(user_id: string) {
   }
   await removeComments(await store.collection("comments").distinct("id", { user_id }))
   for (const id of await store.collection("uploads").distinct("id", { user_id })) await removeFile(id)
-  for (const name of ["uploads", "likes", "reposts", "saved_posts", "watchlist", "personas", "sessions"]) {
+  for (const name of [
+    "uploads",
+    "likes",
+    "reposts",
+    "saved_posts",
+    "watchlist",
+    "personas",
+    "persona_matches",
+    "saved_matches",
+    "sessions",
+  ]) {
     await store.collection(name).deleteMany({ user_id })
   }
   await store.collection("profile_views").deleteMany({ artist_id: user_id })

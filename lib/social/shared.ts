@@ -38,10 +38,12 @@ export async function publicAuthor(id: string) {
   return { id, display_name: user?.display_name ?? "Community member", avatar_url: user?.avatar_url ?? null }
 }
 
+export function visibility(type: ContentType) {
+  return type === "review" ? { is_test: false } : type === "artwork" ? { status: "published" } : {}
+}
+
 export async function findContent(type: ContentType, id: string) {
-  const query =
-    type === "review" ? { id, is_test: false } : type === "artwork" ? { id, status: "published" } : { id }
-  return (await db()).collection(type + "s").findOne(query, fields)
+  return (await db()).collection(type + "s").findOne({ id, ...visibility(type) }, fields)
 }
 
 export async function requireTarget(target: Target) {
@@ -82,10 +84,15 @@ export async function contentCard(type: ContentType, item: Document, viewer?: st
     showIds.length
       ? (await db())
           .collection("shows")
-          .find({ id: { $in: showIds } }, { projection: { id: 1, title: 1, _id: 0 } })
+          .find({ id: { $in: showIds } }, { projection: { id: 1, title: 1, images: 1, _id: 0 } })
           .toArray()
       : [],
   ])
-  const result = { ...item, type, author, ...activity, shows, show_title: shows[0]?.title }
-  return result
+  const tags = shows.map(({ id, title, images }) => ({
+    id,
+    title,
+    poster: images?.find((image: Document) => image.kind === "poster" && image.url?.startsWith("https://"))
+      ?.url,
+  }))
+  return { ...item, type, author, ...activity, shows: tags, show_title: tags[0]?.title }
 }

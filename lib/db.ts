@@ -57,6 +57,7 @@ async function ensureIndexes(d: Db) {
     "activities",
     "episodic_memory",
     "flow_memory",
+    "persona_matches",
   ]
   await Promise.all(ids.map((name) => d.collection(name).createIndex({ id: 1 }, unique)))
   const targets = { user_id: 1, target_type: 1, target_id: 1 } as const
@@ -71,6 +72,7 @@ async function ensureIndexes(d: Db) {
     ...["likes", "reposts", "saved_posts"].map((name) => d.collection(name).createIndex(targets, unique)),
     d.collection("sessions").createIndex({ token_hash: 1 }, unique),
     d.collection("sessions").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+    d.collection("persona_matches").createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     d.collection("users").createIndex({ email: 1 }, unique),
     d.collection("watchlist").createIndex({ user_id: 1, show_id: 1 }, unique),
     d.collection("reviews").createIndex({ show_id: 1, user_id: 1 }, unique),
@@ -80,11 +82,14 @@ async function ensureIndexes(d: Db) {
     d
       .collection("comments")
       .createIndex({ target_type: 1, target_id: 1, parent_comment_id: 1, created_at: 1 }),
-    d.collection("reposts").createIndex({ user_id: 1, created_at: -1 }),
+    ...["likes", "reposts", "saved_posts"].map((name) =>
+      d.collection(name).createIndex({ user_id: 1, created_at: -1, id: -1 }),
+    ),
     d.collection("posts").createIndex({ created_at: -1 }),
     d.collection("search_events").createIndex({ created_at: 1, show_ids: 1 }),
     d.collection("profile_views").createIndex({ artist_id: 1, created_at: 1 }),
     d.collection("personas").createIndex({ user_id: 1 }, unique),
+    d.collection("saved_matches").createIndex({ user_id: 1 }, unique),
     d.collection("conversations").createIndex({ user_id: 1 }),
     d.collection("working_memory").createIndex({ conversation_id: 1 }, unique),
     d.collection("messages").createIndex({ conversation_id: 1, created_at: 1 }),

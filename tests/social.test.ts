@@ -206,3 +206,98 @@ test("watchlist and editable ratings preserve IDs, exclude spoilers, and invalid
   await a.request("DELETE", "/auth/me", { current_password: password })
   assert.equal((await a.request("GET", path + "s")).rating_count, after.rating_count - 1)
 })
+
+test("liked posts and reposts are private, paginated by visible originals and reversible", async () => {
+  const owner = browser(),
+    viewer = browser(),
+    stranger = browser()
+  const { user: artist } = await owner.register("Curator", "artist")
+  const { user: fan } = await viewer.register("Collector")
+  await stranger.register("Another fan")
+  const guest = browser()
+  await guest.request("POST", "/sessions")
+  for (const name of ["liked", "feed"]) {
+    await guest.request("GET", "/me/" + name, undefined, 401)
+    await viewer.request("GET", "/me/" + name + "?limit=0", undefined, 422)
+  }
+  const image_url = "https://example.test/planet.png"
+  const first = await owner.request("POST", "/posts", { image_url }, 201)
+  await owner.request("PATCH", "/posts/" + first.id, { image_url: null }, 422)
+  await owner.request("POST", "/posts", { video_url: "https://example.test/clip.mp4" }, 422)
+  await owner.request("POST", "/posts", { image_url, video_url: "/api/v1/uploads/" + randomUUID() }, 422)
+  await owner.request("POST", "/posts", {}, 422)
+  const show_id = (await owner.request("GET", "/shows")).results[0].show.id
+  const rated = await owner.request("PUT", "/shows/" + show_id + "/review", {
+    rating: 9,
+    comment: "A classic",
+    language: "en",
+  })
+  const work = await owner.request(
+    "POST",
+    "/me/artworks",
+    { title: "Poster", image_url, status: "published" },
+    201,
+  )
+  for (const [type, id] of [
+    ["post", first.id],
+    ["review", rated.id],
+    ["artwork", work.id],
+  ]) {
+    for (const action of ["likes", "reposts"]) {
+      await viewer.request("POST", "/content/" + type + "/" + id + "/" + action, undefined, 201)
+    }
+  }
+  const comment = await owner.request(
+    "POST",
+    "/content/post/" + first.id + "/comments",
+    { text: "Secret passage" },
+    201,
+  )
+  await viewer.request("POST", "/content/comment/" + comment.id + "/likes", undefined, 201)
+  assert.equal((await viewer.request("GET", "/me/liked")).items.length, 3)
+  await stranger.request("PATCH", "/me/artworks/" + work.id, { status: "draft" }, 403)
+  await owner.request("PATCH", "/me/artworks/" + work.id, { status: "draft" })
+  assert.equal((await owner.request("GET", "/me/artworks?status=draft")).items[0].id, work.id)
+  assert.equal((await owner.request("GET", "/me/artworks?status=published")).items.length, 0)
+  for (const path of ["/me/liked", "/me/feed"]) {
+    const list = await viewer.request("GET", path + "?limit=1")
+    assert.equal(list.items.length, 1)
+    assert.equal(list.items[0].original.id, rated.id)
+    assert.equal(list.items[0].original.author.id, artist.id)
+    assert.equal(list.items[0].original.shows[0].id, show_id)
+    assert.equal(list.items[0].original.liked, true)
+    assert.equal(list.items[0].original.reposted, true)
+    assert.ok(!JSON.stringify(list).includes(artist.email))
+    if (path === "/me/feed") assert.equal(list.items[0].reposted_by.id, fan.id)
+    else assert.equal(list.items[0].type, "like")
+    const older = await viewer.request("GET", path + "?limit=1&offset=1")
+    assert.equal(older.items[0].original.id, first.id)
+    assert.equal(older.items[0].original.image_url, image_url)
+    assert.deepEqual((await viewer.request("GET", path + "?limit=1&offset=2")).items, [])
+    assert.deepEqual((await stranger.request("GET", path + "?user_id=" + fan.id)).items, [])
+  }
+  await owner.request("PATCH", "/me/artworks/" + work.id, { status: "published" })
+  assert.equal((await viewer.request("GET", "/me/liked")).items[0].original.id, work.id)
+  await owner.request("DELETE", "/me/artworks/" + work.id, undefined, 204)
+  await owner.request("DELETE", "/posts/" + first.id, undefined, 204)
+  await viewer.request("DELETE", "/content/review/" + rated.id + "/likes")
+  assert.equal((await viewer.request("GET", "/me/liked")).items.length, 0)
+  assert.equal((await viewer.request("GET", "/me/feed")).items[0].original.liked, false)
+  await viewer.request("DELETE", "/content/review/" + rated.id + "/reposts")
+  assert.equal((await viewer.request("GET", "/me/feed")).items.length, 0)
+  await owner.request("DELETE", "/auth/me", { current_password: password })
+})
+
+test("comment pages put new conversations first and keep replies in order", async () => {
+  const member = browser()
+  await member.register("A fan")
+  const post = await member.request("POST", "/posts", { text: "Rewatch picks" }, 201)
+  const path = "/content/post/" + post.id + "/comments"
+  const first = await member.request("POST", path, { text: "First" }, 201)
+  const latest = await member.request("POST", path, { text: "Second" }, 201)
+  await member.request("POST", "/comments/" + latest.id + "/replies", { text: "Reply" }, 201)
+  const page = await member.request("GET", path + "?limit=1")
+  assert.equal(page.items[0].id, latest.id)
+  assert.equal(page.items[0].replies[0].text, "Reply")
+  assert.equal((await member.request("GET", path + "?limit=1&offset=1")).items[0].id, first.id)
+})

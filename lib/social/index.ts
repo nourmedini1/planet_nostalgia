@@ -16,7 +16,8 @@ export async function socialRoutes(req: Request, path: string[]): Promise<Respon
   if (!["feed", "me", "content", "comments", "uploads", "posts", "artworks", "artists"].includes(name)) return
   const viewer = (await session(req))?.account_id
   if (req.method === "GET" && name === "artists" && path.length <= 2) return artists(req, action, viewer)
-  if (req.method === "GET" && ["feed", "me/feed", "me/saved"].includes(route)) return feed(req, path, viewer)
+  if (req.method === "GET" && ["feed", "me/feed", "me/saved", "me/liked"].includes(route))
+    return feed(req, path, viewer)
   if (name === "content" && path.length === 4) return contentRoutes(req, path, viewer)
   if (name === "comments") return commentRoutes(req, path, viewer)
   return postRoutes(req, path, viewer)

@@ -53,7 +53,7 @@ async function thread(
     const { limit, offset } = page(req, 50)
     const entries = await rows
       .find({ ...target, parent_comment_id }, fields)
-      .sort({ created_at: 1, id: 1 })
+      .sort(parent_comment_id ? { created_at: 1, id: 1 } : { created_at: -1, id: -1 })
       .skip(offset)
       .limit(limit)
       .toArray()
