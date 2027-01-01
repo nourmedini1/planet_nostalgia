@@ -1,6 +1,6 @@
 # Validation notes
 
-Local run on 29 December 2026 with MongoDB 8, Qdrant 1.20 and one Next.js server. The local environment used Node.js 20.19.2. For a fresh installation use Node 22.18+ to satisfy newer transitive package engine requirements.
+Local checks on 1 January 2027 with MongoDB 8, Qdrant 1.20 and one Next.js server. The local environment used Node.js 20.19.2. For a fresh installation use Node 22.18+ to satisfy newer transitive package engine requirements.
 
 ## Automated checks
 
@@ -11,13 +11,21 @@ npm run typecheck
 npm run build
 ```
 
-All 23 automated tests passed with zero skips. Lint, TypeScript and the production build passed. The runner creates a disposable MongoDB database and upload directory, removes provider keys from the test environment and runs the API handlers on loopback. Tests use controlled responses for external services. They do not demonstrate live provider access.
+All 36 automated tests passed with zero skips. Lint, TypeScript and the production build passed. The runner creates a disposable MongoDB database and upload directory, removes provider keys from the test environment and runs the API handlers on loopback. Tests use controlled responses for external services. They do not demonstrate live provider access.
 
 - Account and community tests cover legacy password verification, cookie isolation, password and email changes, ownership, repeated likes, replies, saves, reposts, feed pagination, image decoding, draft access, watchlists, editable ratings, spoilers and deletion.
 - Retrieval tests cover aliases, fuzzy names, remake conflicts, repeatable imports, missing portraits, character and actor boundaries, explicit identifiers, citations, retries, missing regional offers, cached embeddings and repeatable vector IDs.
 - Agent tests check the 17 registered tools, question evidence, hidden answers, duplicate final submissions, interrupted and resumed activities, stale writes, restart recovery, sparse reviews and stream reconnection. Restart recovery is simulated by discarding process state while retaining MongoDB records.
 
-## Live results
+## Browser checks on 1 January 2027
+
+Chrome used fictional accounts in a separate database populated with 105 public catalog entries. Two browser sessions verified likes, undoing reposts, keeping bookmarks across reloads, and image privacy before, during and after publication. At 320 and 360 CSS pixels, 20 signed-in pages and six guest pages had no horizontal page overflow or uncaught browser exceptions.
+
+The walkthrough exercised sign-up, profile changes, a photo post, MP4 playback, show tags, replies, post editing and deletion, an archived artwork, gallery reactions, the dashboard and account deletion. The Artist Pass stores a demo choice and never takes payment. API tests also cover invalid media, byte ranges, persona ownership, expiry and transfer from guest to account.
+
+Live checks included viewing options for France, a character match, personalized recommendations and a chat that asked for more detail about a girl in blue before identifying *My Life as a Teenage Robot*. A three-question quiz resumed after a viewing question and retained its score on reload. The assistant summarized a single review in French and suggested a similar series in Arabic. The full retrieval and scene benchmark below is from the earlier validation run.
+
+## Live results from 29 December 2026
 
 Live checks used server-side keys. All chat and social test writes were in isolated databases. Raw transcripts, screenshots, API responses and generated reports stay out of Git.
 
@@ -58,6 +66,7 @@ npm run evaluate -- --scenes
 MONGO_DB=pn_test_demo VECTOR_PREFIX=pn_test_demo_ npm run catalog -- seed --limit 10
 npx tsx scripts/live-check.ts
 node scripts/browser-check.mjs
+node scripts/community-check.mjs
 ```
 
 The API records run status, timestamps and available SDK token and tool metrics privately. Token counts cover the main SDK run and exclude separate enrichment requests. Keep raw reports and private settings local. This validation covers one server and a small catalog. It does not establish production capacity or worldwide episode coverage.

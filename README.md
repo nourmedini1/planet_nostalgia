@@ -41,14 +41,17 @@ npm run catalog -- reindex --images
 ## Try the app
 
 1. Search the library, filter by release year or genre and open a show. Explore the cast, choose a viewing country or save the show to a watchlist.
-2. Register as a fan to rate shows, post, reply, like, repost or bookmark. Enable artist features from your profile to create private drafts, publish artwork and check the dashboard.
-3. Ask Nostalgia “I remember a robot teenager trying to fit in at school. What show was that?” Open the poster or expand the sources. Try an unclear memory to get a follow-up.
-4. Start a quiz, switch to another question, then resume. Stop cancels an active reply. Refreshing the page restores saved messages and reconnects to a running reply.
+2. [Create a fan account](http://localhost:3000/signup), write a review or share a [post](http://localhost:3000/posts). Try a picture, an H.264 MP4 or a show tag. Review [Liked Posts](http://localhost:3000/liked), [Reposts](http://localhost:3000/reposts) and [Saved posts](http://localhost:3000/saved) independently.
+3. [Take the character quiz](http://localhost:3000/quiz) and save your match to your profile. [For you](http://localhost:3000/recommendations) uses rated and saved shows to make personal recommendations. [Surprise me](http://localhost:3000/random) offers a random pick.
+4. Choose the [demo Artist Pass](http://localhost:3000/payment). No payment is collected. Save a private draft in [My work](http://localhost:3000/works), publish it and check reactions on the [dashboard](http://localhost:3000/dashboard).
+5. Ask Nostalgia “I remember a robot teenager trying to fit in at school. What show was that?” Open the poster or expand the sources. Try an unclear memory to get a follow-up.
+6. Start a quiz, switch to another question, then resume. Stop cancels an active reply. Refreshing the page restores saved messages and reconnects to a running reply.
 
 ## Code and API guide
 
 - `app/` and `components/` contain the team’s pages and browser controls. `app/api/v1/[...path]/route.ts` dispatches same-origin requests in the Node.js runtime.
-- [Accounts and community](docs/SOCIAL.md) covers authentication, profiles, discussions, uploads, artists, watchlists and personalization. Uploaded images are re-encoded and stored in the ignored `.uploads/` directory. Back up that folder alongside MongoDB.
+- [Account screens](docs/ACCOUNTS.md) explains signup, profile settings and the demo Artist Pass.
+- [The community API](docs/SOCIAL.md) covers authentication, profiles, discussions, uploads, artists, watchlists and personalization. Uploaded images are re-encoded. Images and videos live in the ignored `.uploads/` directory. Back up that folder alongside MongoDB.
 - [Catalog and search](docs/CATALOG.md) explains filters, direct provider searches, repeatable imports and rebuilding both Qdrant indexes.
 - [Chat and quizzes](docs/CHAT.md) includes browser examples for messages, event replay, cancellation and scoring. The [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript) runs locally with 17 [custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools) and no built-in shell or filesystem tools. The server launches the SDK's local executable and needs a writable temporary directory.
 - [Validation](docs/VALIDATION.md) separates automated checks and live results. [Source credits](docs/SOURCES.md) cover provider terms, data sharing and availability links.
