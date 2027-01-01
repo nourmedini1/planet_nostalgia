@@ -226,3 +226,131 @@
     padding: 5px 7px;
   }
 }
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  max-width: 620px;
+}
+.listCard.card,
+.posts .card {
+  padding: 18px;
+  background: #fff;
+}
+.listCard .copy,
+.posts .copy {
+  background: #e4e0f5;
+  border-radius: 24px;
+  padding: 14px 20px;
+}
+.listCard .art {
+  max-height: 360px;
+  background: transparent;
+}
+.posts {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(190px, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.posts .buttons button {
+  font:
+    1.05rem Chewy,
+    cursive;
+  background: var(--yellow);
+  border: var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+  padding: 6px 12px;
+}
+.posts .buttons button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--mint);
+}
+.posts .buttons button:hover {
+  background: var(--pink);
+}
+.gutter {
+  display: grid;
+  gap: 24px;
+  justify-items: end;
+  position: sticky;
+  top: 24px;
+}
+.gutter img {
+  width: 100%;
+  max-width: 320px;
+}
+.mobilePost {
+  display: none;
+}
+@media (max-width: 1030px) {
+  .posts {
+    display: block;
+  }
+  .gutter {
+    display: none;
+  }
+  .mobilePost:not(:empty) {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gutter img {
+    animation: float 4s ease-in-out infinite;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-12px);
+  }
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 3px solid var(--ink);
+}
+.tabs button[aria-pressed="true"],
+.listCard button.active,
+.work button.active {
+  background: var(--mint);
+}
+.works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: 24px;
+}
+.works .work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  padding: 16px;
+  text-align: center;
+}
+.work img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #e4e0f5;
+}
+.work > button {
+  margin-top: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work,
+  .listCard {
+    animation: pop 0.4s;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}

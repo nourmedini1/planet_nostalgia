@@ -4,6 +4,7 @@ import Form from "next/form"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { api } from "./client"
+import { RetroNav } from "./RetroNav"
 import { Community } from "./Community"
 import { ShowDetails } from "./ShowDetails"
 import "./home.css"
@@ -11,16 +12,30 @@ import "./home.css"
 const menu = {
   profile: "Profile",
   posts: "Posts",
+  liked: "Liked Posts",
   saved: "Saved posts",
   watchlist: "Watchlist",
   reposts: "Reposts",
   artists: "Artists",
+  works: "My work",
   dashboard: "Artist dashboard",
+  payment: "Artist Pass",
   agent: "Ask Nostalgia",
+  quiz: "Persona quiz",
   random: "Surprise me",
   recommendations: "For you",
 }
-const privatePages = ["profile", "saved", "watchlist", "reposts", "dashboard", "recommendations"]
+const privatePages = [
+  "profile",
+  "saved",
+  "liked",
+  "watchlist",
+  "reposts",
+  "dashboard",
+  "works",
+  "recommendations",
+  "payment",
+]
 const filters = {
   genre: [
     "Genre",
@@ -47,7 +62,7 @@ const filters = {
     },
   ],
   country: [
-    "Country",
+    "Origin country",
     {
       AU: "Australia",
       BR: "Brazil",
@@ -177,9 +192,7 @@ function Search({ params }) {
 
 function Poster({ show, eager = false }) {
   const [broken, setBroken] = useState(false)
-  const src = show.images?.find(
-    (image) => image.kind === "poster" && image.url?.startsWith("https://"),
-  )?.url
+  const src = show.images?.find((image) => image.kind === "poster" && image.url?.startsWith("https://"))?.url
   if (!src || broken)
     return (
       <span className="poster placeholder" aria-label="No poster available">
@@ -224,12 +237,11 @@ function ShowGrid({ rows, remove }) {
   )
 }
 
-function Featured({ random = false }) {
+function Featured() {
   const [picked, setPicked] = useState(null)
-  const [refresh, setRefresh] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    api("/shows/" + (random ? "random" : "of-the-day"), { signal: controller.signal })
+    api("/shows/of-the-day", { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) setPicked(data)
       })
@@ -237,24 +249,18 @@ function Featured({ random = false }) {
         if (!controller.signal.aborted) setPicked({})
       })
     return () => controller.abort()
-  }, [random, refresh])
+  }, [])
   const show = picked?.show
   if (!picked) return <p role="status">Finding a cartoon…</p>
-  if (!show) return random ? <Empty /> : null
+  if (!show) return null
   const story = show.descriptions?.en || Object.values(show.descriptions || {}).find(Boolean)
   return (
-    <section className={"panel spotlight" + (random ? " random-pick" : "")}>
+    <section className="panel spotlight">
       <Link href={"/shows/" + show.id}>
         <Poster key={show.id} show={show} eager />
       </Link>
       <div>
-        <b>
-          {random
-            ? "Your surprise pick"
-            : picked.reason === "anniversary"
-              ? "Premiered on this day"
-              : "Cartoon of the day"}
-        </b>
+        <b>{picked.reason === "anniversary" ? "Premiered on this day" : "Cartoon of the day"}</b>
         <h2 dir="auto">
           <Link href={"/shows/" + show.id}>{show.title}</Link>
         </h2>
@@ -272,21 +278,9 @@ function Featured({ random = false }) {
           <Link href={"/shows/" + show.id} className="btn">
             View show ↗
           </Link>
-          {random ? (
-            <button
-              className="btn pink"
-              onClick={() => {
-                setPicked(null)
-                setRefresh((n) => n + 1)
-              }}
-            >
-              Try another
-            </button>
-          ) : (
-            <Link className="btn pink" href="/random">
-              Surprise me
-            </Link>
-          )}
+          <Link className="btn pink" href="/random">
+            Surprise me
+          </Link>
         </div>
       </div>
     </section>
@@ -504,7 +498,13 @@ function Recommendations() {
   )
 }
 
-export default function Home({ page = "home", id = "", query = "" }) {
+export default function Home({
+  page = "home",
+  id = "",
+  query = "",
+  returnTo = "",
+  children = /** @type {import("react").ReactNode} */ (null),
+}) {
   const [user, setUser] = useState(undefined)
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
@@ -520,33 +520,25 @@ export default function Home({ page = "home", id = "", query = "" }) {
       active = false
     }
   }, [])
-  const login =
-    "/login?next=/" + (page === "home" ? "" : page) + (id ? "/" + encodeURIComponent(id) : "")
+  const path = returnTo || "/" + (page === "home" ? "" : page) + (id ? "/" + encodeURIComponent(id) : "")
+  const login = "/login?next=" + encodeURIComponent(path)
   const catalog = ["home", "library", "watchlist"].includes(page)
+  const visible = Object.entries(menu).filter(([key]) => {
+    if (!user) return !privatePages.includes(key) || key === "watchlist"
+    if (key === "works" || key === "dashboard") return user.role === "artist"
+    return key !== "payment" || user.role === "fan"
+  })
   const title =
     page === "home"
       ? user
         ? "Welcome back, " + user.display_name + "!"
-        : "Welcome!"
+        : "Rediscover your cartoons"
       : page === "library"
         ? "Library"
         : menu[page]
   return (
     <div className="planet">
-      <header className="planet-bar">
-        <Link href="/" className="planet-brand">
-          ✻ Planet Nostalgia
-        </Link>
-        <Link href="/" className="btn">
-          Home
-        </Link>
-        <Link href="/library" className="planet-library">
-          Library
-        </Link>
-        <Link href={user ? "/logout" : login} className="btn">
-          {user ? "Log out" : "Log in"}
-        </Link>
-      </header>
+      <RetroNav user={user} login={login} />
       <div className="planet-body">
         <div className="mobile-links">
           <button
@@ -570,7 +562,10 @@ export default function Home({ page = "home", id = "", query = "" }) {
           className={"planet-side" + (menuOpen ? " is-open" : "")}
           aria-label="Planet Nostalgia"
         >
-          {Object.entries(menu).map(([key, label]) => (
+          <span className={"role-badge " + (user?.role || "guest")}>
+            {user?.role === "artist" ? "Artist" : user ? "Fan" : "Guest"}
+          </span>
+          {visible.map(([key, label]) => (
             <Link
               className={
                 "btn" +
@@ -586,7 +581,7 @@ export default function Home({ page = "home", id = "", query = "" }) {
           ))}
         </nav>
         <main className="planet-main">
-          {title && <h1>{title}</h1>}
+          {title && !children && <h1>{title}</h1>}
           {user === undefined ? (
             <p role="status">Loading…</p>
           ) : privatePages.includes(page) && !user ? (
@@ -596,10 +591,10 @@ export default function Home({ page = "home", id = "", query = "" }) {
                 Log in
               </Link>
             </div>
+          ) : children ? (
+            children
           ) : catalog ? (
             <Catalog key={query} page={page} query={query} />
-          ) : page === "random" ? (
-            <Featured random />
           ) : page === "recommendations" ? (
             <Recommendations />
           ) : page === "shows" ? (

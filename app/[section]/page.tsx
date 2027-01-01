@@ -4,11 +4,12 @@ import Home from "../../components/Home"
 const sections = [
   "posts",
   "saved",
+  "liked",
+  "works",
   "reposts",
   "artists",
   "dashboard",
   "watchlist",
-  "random",
   "recommendations",
 ]
 

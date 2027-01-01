@@ -15,29 +15,9 @@
   padding: clamp(14px, 2vw, 28px);
   overflow-wrap: anywhere;
 }
-.planet :is(.planet-bar, .planet-body) {
+.planet .planet-body {
   max-width: 1450px;
   margin-inline: auto;
-}
-.planet .planet-bar {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  background: var(--navy);
-  color: #fff;
-  border-radius: 22px;
-  padding: 12px 18px;
-  font:
-    1.2rem Chewy,
-    sans-serif;
-}
-.planet .planet-library {
-  margin-left: auto;
-}
-.planet .planet-brand {
-  font-size: 1.4rem;
-}
-.planet .planet-body {
   display: grid;
   grid-template-columns: 178px minmax(0, 1fr);
   align-items: start;
@@ -49,7 +29,7 @@
 }
 .planet .planet-side {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .planet .planet-main {
   min-width: 0;
@@ -246,12 +226,6 @@
 .planet .spotlight .row {
   margin-top: 8px;
 }
-.planet .random-pick {
-  grid-template-columns: minmax(160px, 28%) minmax(0, 1fr);
-}
-.planet .random-pick .story {
-  display: block;
-}
 .planet .poster {
   width: 100%;
   aspect-ratio: 2/3;
@@ -361,17 +335,6 @@
   }
 }
 @media (max-width: 610px) {
-  .planet .planet-bar {
-    gap: 12px;
-    padding: 10px 12px;
-    font-size: 1rem;
-  }
-  .planet .planet-brand {
-    font-size: 1.08rem;
-  }
-  .planet .planet-bar > a:nth-child(2) {
-    display: none;
-  }
   .planet .btn {
     font-size: 1rem;
     padding: 7px 12px;
@@ -402,13 +365,6 @@
     line-clamp: 4;
     font-size: 1rem;
   }
-  .planet .random-pick {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .planet .random-pick > a {
-    width: min(55%, 190px);
-    justify-self: center;
-  }
   .planet .catalog-search input[type="search"] {
     padding: 10px;
     font-size: 1rem;
@@ -418,19 +374,6 @@
   }
 }
 @media (max-width: 390px) {
-  .planet .planet-bar {
-    gap: 8px;
-    padding: 9px;
-  }
-  .planet .planet-bar .btn {
-    padding: 6px 9px;
-  }
-  .planet .planet-brand {
-    font-size: 1rem;
-  }
-  .planet .planet-bar a {
-    white-space: nowrap;
-  }
   .planet .mobile-links .btn {
     padding: 7px 5px;
     font-size: 0.95rem;
@@ -446,5 +389,33 @@
 @media (prefers-reduced-motion: reduce) {
   .planet * {
     transition: none !important;
+  }
+}
+.planet .role-badge {
+  font:
+    1.15rem Chewy,
+    sans-serif;
+  text-align: center;
+  padding: 6px;
+  border-radius: 22px;
+  border: var(--line);
+  box-shadow: 3px 3px var(--ink);
+  background: #e4e0f5;
+}
+.planet .role-badge.fan {
+  background: var(--mint);
+}
+.planet .role-badge.artist {
+  background: var(--pink);
+}
+@media (min-width: 901px) {
+  .planet .planet-side .btn:nth-of-type(even) {
+    rotate: 1deg;
+  }
+  .planet .planet-side .btn:nth-of-type(odd) {
+    rotate: -1deg;
+  }
+  .planet .planet-side .btn[aria-current="page"] {
+    rotate: 0deg;
   }
 }
