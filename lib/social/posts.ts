@@ -5,14 +5,15 @@ import { db } from "../db"
 import { body, fail, json } from "../http"
 import { removeInteractions } from "./cleanup"
 import { contentCard, fields, now, page, record } from "./shared"
-import { checkImage, imageUrl, serveImage, upload } from "./uploads"
+import { checkImage, imageUrl, serveImage, upload, videoUrl } from "./uploads"
 
 const tags = z
   .array(z.string().min(1).max(120))
   .max(10)
   .refine((values) => new Set(values).size === values.length, "Duplicate show tag.")
 const post = z.strictObject({
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().max(4000).optional(),
+  video_url: videoUrl.nullable().optional(),
   image_url: imageUrl.nullable().optional(),
   show_ids: tags.optional(),
 })
@@ -24,8 +25,13 @@ const artwork = z.strictObject({
   status: z.enum(["draft", "published"]).optional(),
 })
 
-async function validateLinks(values: Document, user_id: string) {
+async function validateLinks(values: Document, user_id: string, isArt: boolean) {
+  if (!isArt) {
+    if (!values.text && !values.image_url && !values.video_url) fail(422, "Add text, a picture or a video.")
+    if (values.image_url && values.video_url) fail(422, "Choose one picture or one video.")
+  }
   await checkImage(values.image_url, user_id)
+  if (values.video_url) await checkImage(values.video_url, user_id, "video")
   if (values.show_ids?.length) {
     const count = await (await db()).collection("shows").countDocuments({ id: { $in: values.show_ids } })
     if (count !== values.show_ids.length) fail(404, "Unknown show tag.")
@@ -37,7 +43,7 @@ export async function postRoutes(req: Request, path: string[], viewer?: string) 
   const [name, id] = own ? path.slice(1) : path
   if (path.length > (own ? 3 : 2)) return
   if (name === "uploads" && !own) {
-    if (id && req.method === "GET") return serveImage(id, viewer)
+    if (id && req.method === "GET") return serveImage(id, viewer, req.headers.get("range"))
     if (!id && req.method === "POST") return upload(req, (await account(req)).id)
     return
   }
@@ -85,7 +91,7 @@ export async function postRoutes(req: Request, path: string[], viewer?: string) 
   const schema = isArt ? artwork : post
   if (!id && method === "POST") {
     const values = schema.parse(await body(req))
-    await validateLinks(values, user.id)
+    await validateLinks(values, user.id, isArt)
     const item = {
       ...record(),
       [owner]: user.id,
@@ -108,13 +114,14 @@ export async function postRoutes(req: Request, path: string[], viewer?: string) 
   }
   const values = schema.partial().parse(await body(req))
   if (!Object.keys(values).length) fail(422, "Choose a field to update.")
-  await validateLinks(values, user.id)
+  // Check the final state, including attachments retained by a partial edit.
+  await validateLinks({ ...item, ...values }, user.id, isArt)
   const updated = await rows.findOneAndUpdate(
-    { id, [owner]: user.id },
+    { id, [owner]: user.id, updated_at: item.updated_at },
     { $set: { ...values, updated_at: now() } },
     { returnDocument: "after", ...fields },
   )
-  if (!updated) fail(404, "Content no longer exists.")
+  if (!updated) fail(409, "Content changed. Refresh and try again.")
   if (isArt && updated.status === "draft") {
     const store = await db()
     const target = { target_type: type, target_id: id }
