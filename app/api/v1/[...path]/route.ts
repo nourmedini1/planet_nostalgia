@@ -1,5 +1,6 @@
 import { agentRoutes } from "@/lib/agent/routes"
 import { catalogRoutes } from "@/lib/catalog"
+import { personaRoutes } from "@/lib/persona"
 import { preferenceRoutes } from "@/lib/preferences"
 import { socialRoutes } from "@/lib/social"
 import { authRoutes } from "@/lib/auth"
@@ -32,6 +33,8 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
     if (auth) return auth
     const social = await socialRoutes(req, path)
     if (social) return social
+    const match = await personaRoutes(req, path)
+    if (match) return match
     const preference = await preferenceRoutes(req, path)
     if (preference) return preference
     const catalog = await catalogRoutes(req, path)
