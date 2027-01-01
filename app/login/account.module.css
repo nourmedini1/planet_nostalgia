@@ -11,22 +11,6 @@
   padding: clamp(14px, 2vw, 28px);
   font-family: "Fredoka Variable", Arial, sans-serif;
 }
-.header {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-  background: #2e3085;
-  color: white;
-  padding: 12px 18px;
-  border-radius: 22px;
-  font:
-    1.18rem Chewy,
-    sans-serif;
-}
-.header a:first-child {
-  margin-right: auto;
-}
 .page h1 {
   font:
     clamp(2.6rem, 5vw, 3.9rem)/1.1 Chewy,
@@ -40,7 +24,7 @@
   margin: 0 0 25px;
 }
 .login {
-  width: min(425px, 100%);
+  width: min(540px, 100%);
   margin: clamp(32px, 8vh, 100px) auto;
 }
 .card {
@@ -223,15 +207,6 @@
   }
 }
 @media (max-width: 600px) {
-  .header {
-    font-size: 1rem;
-    padding: 10px;
-    gap: 10px;
-  }
-  .header .button {
-    font-size: 1rem;
-    padding: 6px 10px;
-  }
   .profile {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -246,4 +221,99 @@
     width: 90px;
     height: 90px;
   }
+}
+.login .card {
+  border-radius: 38px;
+  border-width: 4px;
+  box-shadow: 8px 8px var(--ink);
+  padding: clamp(20px, 4vw, 42px);
+}
+.login h1 {
+  margin-bottom: 4px;
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  transform: none;
+}
+.login input {
+  border: var(--line);
+  padding: 12px 20px;
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+}
+.login input:focus {
+  background: #fffdf0;
+}
+.password {
+  position: relative;
+  margin-top: 6px;
+}
+.password input {
+  padding-right: 74px;
+}
+.password button {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font:
+    600 1rem "Fredoka Variable",
+    sans-serif;
+  padding: 6px;
+}
+.actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.actions .button {
+  flex: 1 1 auto;
+}
+.hint {
+  text-align: center;
+}
+.role {
+  background: #3ed6c4;
+  border: var(--line);
+  border-radius: 20px;
+  font:
+    1.15rem Chewy,
+    sans-serif;
+  box-shadow: var(--shadow);
+  text-align: center;
+  padding: 8px 18px;
+}
+.role[data-artist="true"] {
+  background: var(--pink);
+}
+.extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 20px;
+}
+.extras .card {
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+}
+.extras h2 {
+  font:
+    1.6rem Chewy,
+    sans-serif;
+}
+.extras .card:first-child {
+  background: #adf1e6;
+}
+.extras .card:last-child {
+  background: #ffe2ee;
+}
+.extras .switch {
+  align-self: end;
+}
+.main summary {
+  overflow-wrap: anywhere;
 }

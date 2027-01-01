@@ -9,6 +9,9 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
   })
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(data?.error?.message || data?.detail || "Please try again.")
+  if (!res.ok) {
+    const error = new Error(data?.error?.message || data?.detail || "Please try again.")
+    throw Object.assign(error, { status: res.status })
+  }
   return data
 }

@@ -3,21 +3,25 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { api } from "../../components/client"
+import { RetroNav } from "../../components/RetroNav"
 import s from "../login/account.module.css"
 
 const links = [
   ["Posts", "/posts"],
   ["Saved posts", "/saved"],
+  ["Liked posts", "/liked"],
   ["Watchlist", "/watchlist"],
   ["Reposts", "/reposts"],
   ["Artists", "/artists"],
   ["Ask Nostalgia", "/agent"],
   ["Random cartoon", "/random"],
   ["For you", "/recommendations"],
+  ["My persona", "/persona"],
 ]
 
 export default function Profile() {
   const [user, setUser] = useState(null)
+  const [match, setMatch] = useState()
   const [photo, setPhoto] = useState("")
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
@@ -30,6 +34,13 @@ export default function Profile() {
         if (here) {
           setUser(user)
           setPhoto(user.avatar_url || "")
+          api("/me/persona/match")
+            .then((result) => {
+              if (here) setMatch(result)
+            })
+            .catch(() => {
+              if (here) setMatch(null)
+            })
         }
       })
       .catch((err) => {
@@ -74,9 +85,7 @@ export default function Profile() {
     if (path === "profile") fields.avatar_url = photo.trim() || null
     if (
       method === "DELETE" &&
-      !window.confirm(
-        "Permanently delete your account, posts, artwork, reviews, comments and chat history?",
-      )
+      !window.confirm("Permanently delete your account, posts, artwork, reviews, comments and chat history?")
     )
       return
     request(async () => {
@@ -93,25 +102,29 @@ export default function Profile() {
 
   return (
     <div className={s.page}>
-      <header className={s.header}>
-        <Link href="/">✻ Planet Nostalgia</Link>
-        <Link href="/library">Library</Link>
-        <Link className={s.button} href={user ? "/logout" : "/login?next=/profile"}>
-          {user ? "Log out" : "Log in"}
-        </Link>
-      </header>
+      <RetroNav user={user} login="/login?next=/profile" />
       <div className={s.body}>
         <nav className={s.side} aria-label="Your library">
+          {user && (
+            <span className={s.role} data-artist={user.role === "artist"}>
+              {user.role === "artist" ? "Artist" : "Fan"}
+            </span>
+          )}
+          {user?.role === "artist" && (
+            <>
+              <Link className={s.button} href="/works">
+                My works
+              </Link>
+              <Link className={s.button} href="/dashboard">
+                Dashboard
+              </Link>
+            </>
+          )}
           {links.map(([title, path]) => (
             <Link className={s.button} href={path} key={path}>
               {title}
             </Link>
           ))}
-          {user?.role === "artist" && (
-            <Link className={s.button} href="/dashboard">
-              Dashboard
-            </Link>
-          )}
         </nav>
         <main className={s.main}>
           <h1>My profile</h1>
@@ -136,7 +149,11 @@ export default function Profile() {
           ) : (
             <>
               <section className={s.profile}>
-                <form className={s.card} onSubmit={(e) => save(e, "profile", "PATCH", "Profile saved.")}>
+                <form
+                  method="post"
+                  className={s.card}
+                  onSubmit={(e) => save(e, "profile", "PATCH", "Profile saved.")}
+                >
                   <label>
                     Display name
                     <input
@@ -167,13 +184,12 @@ export default function Profile() {
                 <div className={s.photo}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={/^(https?:\/\/|\/api\/v1\/uploads\/)/.test(photo) ? photo : "/5423321.png"}
+                    src={/^(https?:\/\/|\/api\/v1\/uploads\/)/.test(photo) ? photo : "/panda.png"}
                     alt="Profile preview"
                     referrerPolicy="no-referrer"
                     className={s.avatar}
                     onError={(e) => {
-                      if (!e.currentTarget.src.endsWith("/5423321.png"))
-                        e.currentTarget.src = "/5423321.png"
+                      if (!e.currentTarget.src.endsWith("/panda.png")) e.currentTarget.src = "/panda.png"
                     }}
                   />
                   <label className={s.button}>
@@ -194,18 +210,37 @@ export default function Profile() {
                   )}
                 </div>
               </section>
-              {user.role === "fan" && (
-                <form
-                  onSubmit={(e) => save(e, "artist/activate", "POST", "Your artist dashboard is ready.")}
-                >
-                  <button className={s.button} disabled={busy}>
-                    Activate artist profile
-                  </button>
-                </form>
-              )}
+              <section className={s.extras}>
+                <Link href={match ? "/persona" : "/quiz"} className={s.card}>
+                  <h2>{match?.title || "Your cartoon persona"}</h2>
+                  {match ? (
+                    <p>
+                      {match.character?.name} · {match.show?.title}
+                    </p>
+                  ) : (
+                    <p>Find your character match with a short quiz.</p>
+                  )}
+                  <span className={s.switch}>{match ? "View my persona" : "Take the quiz"}</span>
+                </Link>
+                <Link className={s.card} href="/payment?next=/profile">
+                  <h2>Artist Pass · Demo</h2>
+                  <p>
+                    {user.artist_pass_plan
+                      ? user.artist_pass_plan === "monthly"
+                        ? "Creator Monthly"
+                        : "Studio Yearly"
+                      : user.role === "artist"
+                        ? "Your artist tools are already active."
+                        : "Share your artwork and manage your own gallery."}
+                  </p>
+                  <span className={s.switch}>
+                    {user.role === "artist" ? "View demo plans" : "Become an artist for free"}
+                  </span>
+                </Link>
+              </section>
               <details>
                 <summary>Change email · {user.email}</summary>
-                <form onSubmit={(e) => save(e, "email", "PUT", "Email updated.")}>
+                <form method="post" onSubmit={(e) => save(e, "email", "PUT", "Email updated.")}>
                   <label>
                     New email
                     <input required type="email" name="email" autoComplete="email" maxLength={254} />
@@ -219,6 +254,7 @@ export default function Profile() {
               <details>
                 <summary>Change password</summary>
                 <form
+                  method="post"
                   onSubmit={(e) =>
                     save(e, "password", "PUT", "Password updated. Other sessions have been signed out.")
                   }
@@ -243,10 +279,10 @@ export default function Profile() {
               </details>
               <details>
                 <summary>Delete account</summary>
-                <form onSubmit={(e) => save(e, "me", "DELETE")}>
+                <form method="post" onSubmit={(e) => save(e, "me", "DELETE")}>
                   <p>
-                    This permanently removes your profile, posts, artwork, comments, reviews, saved items
-                    and chat history.
+                    This permanently removes your profile, posts, artwork, comments, reviews, saved items and
+                    chat history.
                   </p>
                   <CurrentPassword />
                   <button className={s.button + " " + s.danger} disabled={busy}>

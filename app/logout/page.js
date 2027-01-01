@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { RetroNav } from "../../components/RetroNav"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { api } from "../../components/client"
@@ -56,21 +57,6 @@ const css = `
   }
   .btn:hover { transform: translateY(-3px); box-shadow: 4px 7px 0 #222; }
   .btn:active { transform: translate(4px, 4px); box-shadow: none; }
-  .bar {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 24px;
-    background: #34358a;
-    color: #fff;
-    border: 3px solid #222;
-    border-radius: 14px;
-    padding: 8px 14px;
-  }
-  .push { margin-left: auto; color: #fdee8c; text-decoration: none; }
-  .spin { display: inline-block; animation: spin 16s linear infinite; }
   .center {
     position: relative;
     z-index: 2;
@@ -146,7 +132,6 @@ const css = `
     .side-lottie { display: none; }
   }
   @keyframes gentleFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-  @keyframes spin { to { rotate: 360deg; } }
   .snoopy-walker {
     position: fixed;
     bottom: 8px;
@@ -185,9 +170,8 @@ const css = `
     background-size: 100% 100%, 28px 28px;
   }
   .logged-out button, .logged-out input { font-family: Fredoka, sans-serif; }
-  .bar, .btn, .search-input, .cloud-box { border: 3px solid #2b1b5a; box-shadow: 5px 5px 0 #2b1b5a; }
-  .bar { background: #2e3085; border-radius: 22px; }
-  .bar, .push, .logged-out .btn { font-family: Chewy, cursive; font-size: 1.25rem; }
+  .btn, .search-input, .cloud-box { border: 3px solid #2b1b5a; box-shadow: 5px 5px 0 #2b1b5a; }
+  .logged-out .btn { font-family: Chewy, cursive; font-size: 1.25rem; }
   .btn { background: #ffe45c; color: #2b1b5a; border-radius: 16px; }
   .btn:hover { background: #ff7eb6; transform: translate(-2px, -3px) rotate(-3deg); box-shadow: 7px 8px 0 #2b1b5a; }
   .search-input { background: #fff; }
@@ -198,6 +182,15 @@ const css = `
 export default function LoggedOut() {
   const router = useRouter()
   const [signedOut, setSignedOut] = useState(false)
+  useEffect(() => {
+    let active = true
+    api("/auth/me").catch((error) => {
+      if (active && error.status === 401) setSignedOut(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
   const [busy, setBusy] = useState(false)
   async function logout() {
     setBusy(true)
@@ -241,23 +234,7 @@ export default function LoggedOut() {
     >
       <style>{css}</style>
 
-      <header className="bar">
-        <Link href="/">
-          <span className="spin">✻</span> Planet Nostalgia
-        </Link>
-        <Link href="/library" className="push">
-          Library
-        </Link>
-        {signedOut ? (
-          <Link href="/login" className="btn">
-            Log in
-          </Link>
-        ) : (
-          <Link href="/" className="btn">
-            Home
-          </Link>
-        )}
-      </header>
+      <RetroNav mode={signedOut ? "app" : "logout"} />
 
       <main className="center">
         {!signedOut ? (
@@ -287,8 +264,8 @@ export default function LoggedOut() {
 
             <section className="cloud-box" aria-label="About Planet Nostalgia">
               <p>
-                Your time machine for classic cartoons. Post your retro art, debate your favorite
-                episodes, and connect with fellow animation fans.
+                Your time machine for classic cartoons. Post your retro art, debate your favorite episodes,
+                and connect with fellow animation fans.
               </p>
             </section>
           </>

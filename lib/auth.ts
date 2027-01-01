@@ -20,9 +20,9 @@ const password = z
   .string()
   .min(10)
   .max(128)
-  .regex(/\p{Lu}/u)
-  .regex(/\p{Ll}/u)
-  .regex(/\p{Nd}/u)
+  .regex(/\p{Lu}/u, "Add an uppercase letter to your password.")
+  .regex(/\p{Ll}/u, "Add a lowercase letter to your password.")
+  .regex(/\p{Nd}/u, "Add a number to your password.")
 const confirmation = z.strictObject({ current_password: z.string().min(1).max(128) })
 const credentials = z.strictObject({ email, password: z.string().min(1).max(128) })
 const registration = credentials.extend({
@@ -30,6 +30,8 @@ const registration = credentials.extend({
   display_name: displayName,
   role: z.enum(["fan", "artist"]).default("fan"),
 })
+// A pass is just a demo preference. Existing clients can still activate without choosing one.
+const activation = z.strictObject({ plan: z.enum(["monthly", "yearly"]).optional() })
 const profile = z.strictObject({
   display_name: displayName.optional(),
   bio: z.string().trim().max(500).optional(),
@@ -87,14 +89,37 @@ export async function account(req: Request, artist = false) {
   return user
 }
 
-function ownProfile({ id, email, display_name, role, avatar_url, bio, created_at }: Document) {
-  return { id, email, display_name, role, avatar_url, bio, created_at }
+function ownProfile({
+  id,
+  email,
+  display_name,
+  role,
+  avatar_url,
+  bio,
+  created_at,
+  artist_pass_plan,
+}: Document) {
+  return {
+    id,
+    email,
+    display_name,
+    role,
+    avatar_url,
+    bio,
+    created_at,
+    artist_pass_plan: artist_pass_plan ?? null,
+  }
 }
 
 async function startSession(req: Request, user?: Document, status = 200) {
   const token = randomBytes(32).toString("base64url")
   const user_id = user?.id ?? randomUUID()
-  const sessions = (await db()).collection("sessions")
+  const store = await db()
+  const sessions = store.collection("sessions")
+  const previous = user && (await session(req))
+  if (previous && !previous.account_id) {
+    await store.collection("persona_matches").updateMany({ user_id: previous.user_id }, { $set: { user_id } })
+  }
   await sessions.insertOne({
     user_id,
     ...(user && { account_id: user_id }),
@@ -155,7 +180,10 @@ export async function authRoutes(req: Request, path: string[]): Promise<Response
       if (!updated) fail(409, "Account changed. Please sign in again.")
       return json({ user: ownProfile(updated) })
     }
-    if (route === "POST auth/artist/activate") return await update({ role: "artist" })
+    if (route === "POST auth/artist/activate") {
+      const { plan } = activation.parse(await body(req))
+      return await update({ role: "artist", ...(plan && { artist_pass_plan: plan }) })
+    }
     if (route === "PATCH auth/profile") {
       const changes = profile.parse(await body(req))
       if (!Object.keys(changes).length) fail(422, "Choose a profile field to update.")
