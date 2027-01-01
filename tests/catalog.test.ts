@@ -171,6 +171,9 @@ test(
       (await searchCatalog(show.name, { year_from: 2020 })).results.some((r) => r.show.id === first.id),
       false,
     )
+    // A few shared letter pairs should not turn into a match when filters exclude the title.
+    const unrelated = await searchCatalog("SpongeBob", { network: "Test Network", year_from: 2020 })
+    assert.equal(unrelated.total, 0)
     const path = ["shows"]
     const res = await catalogRoutes(
       new Request("http://localhost/api/v1/shows?q=Underwater%20Helpers&limit=1"),

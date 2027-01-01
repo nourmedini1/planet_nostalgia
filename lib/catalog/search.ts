@@ -153,7 +153,8 @@ export async function searchCatalog(
         semantic_evidence: semantic,
       }
     })
-    .filter((r) => !q || r.score >= 0.25)
+    // A short title search should not return unrelated shows on a few shared letters.
+    .filter((r) => !q || r.score >= (!clues && words.length <= 2 ? 0.48 : 0.25))
     .sort((a, b) => b.score - a.score || a.show.title.localeCompare(b.show.title))
   const best = ranked[0]?.score ?? 0
   const rows = !clues && q && best >= 0.65 ? ranked.filter((r) => r.score >= best - 0.2) : ranked

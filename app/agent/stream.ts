@@ -1,6 +1,24 @@
 export type Run = { id: string; status: string; error?: { message?: string } }
 export const running = (run?: Run | null) => run?.status === "running" || run?.status === "queued"
 
+// Show links can prepare an editable question. Never accept arbitrary prompt text from a URL.
+export async function showPrompt(
+  params: URLSearchParams,
+  get: (path: string) => Promise<{ title: string; first_air_date?: string }>,
+) {
+  const id = params.get("show")
+  const quiz = params.get("quiz") === "1"
+  if (!id) return quiz ? "I'd like a spoiler-light cartoon quiz. Help me pick a show." : ""
+  if (!/^[\w-]{1,120}$/.test(id)) throw Error("Invalid show")
+  const { title, first_air_date } = await get("/shows/" + id)
+  if (!title) throw Error("Missing title")
+  const year = first_air_date?.match(/^\d{4}/)?.[0]
+  const subject = title + (year ? " (" + year + ")" : "")
+  return quiz
+    ? "Give me a spoiler-light quiz about " + subject + "."
+    : "What can you tell me about " + subject + " without spoilers?"
+}
+
 export function runError(run?: Run | null) {
   if (run?.status === "failed")
     return run.error?.message || "I couldn’t finish that request. Try again in a moment."

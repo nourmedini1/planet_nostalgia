@@ -48,7 +48,7 @@ function ImageTile({ item, kind = "poster" }: { item: Row; kind?: "poster" | "ch
   )
 }
 
-function WatchlistButton({ id }: { id: string }) {
+export function WatchlistButton({ id }: { id: string }) {
   const path = "/me/watchlist/" + encodeURIComponent(id)
   const { data, error } = useData(path)
   const [saved, setSaved] = useState<boolean>()
@@ -300,7 +300,33 @@ function Related({ path }: { path: string }) {
   )
 }
 
-const tabs = ["Reviews", "Characters", "Episodes", "Where to watch", "Similar shows"]
+function AudioLanguages({ show, path }: { show: Row; path: string }) {
+  const { data, error } = useData(path + "/characters")
+  const languages = new Intl.DisplayNames(["en"], { type: "language" })
+  const listed = (show.languages || []).map((code: string) =>
+    /^[a-z]{2,3}$/i.test(code) ? languages.of(code) : code,
+  )
+  const voices = new Set<string>()
+  for (const actor of data?.characters.flatMap((c: Row) => c.voice_actors || []) || []) {
+    if (actor.language) voices.add(actor.language)
+  }
+  return (
+    <section className={"panel " + css.section}>
+      <h2>Audio &amp; dubs</h2>
+      <p>Series languages · {listed.join(", ") || "Not listed"}</p>
+      {!data ? (
+        <p role="status">{error || "Checking voice credits…"}</p>
+      ) : voices.size ? (
+        <p>Languages in the voice credits · {[...voices].sort().join(", ")}</p>
+      ) : (
+        <p>No language-specific voice credits are listed yet.</p>
+      )}
+      <p>Audio tracks vary by service and country. Check the listing before you watch.</p>
+    </section>
+  )
+}
+
+const tabs = ["Reviews", "Characters", "Episodes", "Audio & dubs", "Where to watch", "Similar shows"]
 
 export function ShowDetails({ id, user }: { id: string; user: User }) {
   const path = "/shows/" + encodeURIComponent(id)
@@ -362,12 +388,15 @@ export function ShowDetails({ id, user }: { id: string; user: User }) {
             {user ? (
               <WatchlistButton id={id} />
             ) : (
-              <Link className="btn" href="/login">
+              <Link className="btn" href={"/login?next=/shows/" + encodeURIComponent(id)}>
                 Log in to save
               </Link>
             )}
-            <Link className="btn pink" href="/agent">
+            <Link className="btn pink" href={"/agent?show=" + encodeURIComponent(id)}>
               Ask Nostalgia
+            </Link>
+            <Link className="btn" href={"/agent?show=" + encodeURIComponent(id) + "&quiz=1"}>
+              Quiz me
             </Link>
           </div>
           <div className="row">
@@ -402,7 +431,7 @@ export function ShowDetails({ id, user }: { id: string; user: User }) {
               <Composer path={path} mine={ratings.viewer_review} refresh={loadReviews} />
             ) : (
               <p>
-                <Link className={css.source} href="/login">
+                <Link className={css.source} href={"/login?next=/shows/" + encodeURIComponent(id)}>
                   Log in
                 </Link>{" "}
                 to leave your rating or review.
@@ -419,6 +448,7 @@ export function ShowDetails({ id, user }: { id: string; user: User }) {
         ))}
       {tab === "Characters" && <Characters path={path} />}
       {tab === "Episodes" && <Episodes path={path} />}
+      {tab === "Audio & dubs" && <AudioLanguages show={show} path={path} />}
       {tab === "Where to watch" && <Availability path={path} />}
       {tab === "Similar shows" && <Related path={path} />}
     </div>

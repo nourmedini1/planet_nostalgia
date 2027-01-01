@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { api } from "../../components/client"
 import { Challenge, Turn, type Message, type Quiz } from "./Cards"
-import { recoverStream, runError, running, type Run } from "./stream"
+import { recoverStream, runError, running, showPrompt, type Run } from "./stream"
 import Television from "./Television"
 import s from "./chat.module.css"
 
@@ -117,7 +117,18 @@ export default function Chat() {
       } catch {
         /* Storage is optional. */
       }
-      if (saved && conversations.some((c) => c.id === saved)) await open(saved)
+      const params = new URLSearchParams(window.location.search)
+      if (params.has("show") || params.get("quiz") === "1") {
+        try {
+          const prompt = await showPrompt(params, api)
+          if (!here) return
+          setText((draft) => draft || prompt)
+          // A reload after sending should reconnect to this conversation.
+          window.history.replaceState(null, "", "/agent")
+        } catch {
+          if (here) setError("I couldn’t find that cartoon. Type the title to ask about it.")
+        }
+      } else if (saved && conversations.some((c) => c.id === saved)) await open(saved)
       if (here) setReady(true)
     })().catch(() => {
       if (here) setError("I couldn’t connect to your conversations.")
@@ -180,8 +191,7 @@ export default function Chat() {
         cursor = seq
         if (kind === "delta") setPartial((old) => old + data.text)
         else if (kind === "message") setPartial(data.text)
-        else if (["started", "progress", "tool_result"].includes(kind))
-          setStatus("Checking the details…")
+        else if (["started", "progress", "tool_result"].includes(kind)) setStatus("Checking the details…")
         else void finish()
       })
     }
