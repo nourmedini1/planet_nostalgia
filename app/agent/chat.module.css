@@ -545,3 +545,30 @@
     transition: none !important;
   }
 }
+
+.choices {
+  scroll-margin-block: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.choices button {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 17px;
+  font-weight: 600;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: white;
+  box-shadow: 2px 3px var(--ink);
+}
+.choices button:hover,
+.choices button:focus-visible {
+  background: var(--yellow);
+}
+.choices button:active {
+  transform: translate(2px, 3px);
+  box-shadow: none;
+}

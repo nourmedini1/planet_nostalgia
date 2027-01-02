@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { useState } from "react"
+import { useState, type Ref } from "react"
 import Markdown from "react-markdown"
 import { api } from "../../components/client"
 import { safeURL } from "./stream"
@@ -14,6 +14,7 @@ type Show = {
   first_air_date?: string
   genres?: string[]
   images?: Picture[]
+  portraits_only?: boolean
   characters?: Character[]
   sources?: Source[]
 }
@@ -21,6 +22,9 @@ export type Message = {
   id: string
   role: "user" | "assistant"
   content: string
+  presentation_version?: number
+  options?: string[]
+  quiz_id?: string
   cards?: Show[]
   sources?: Source[]
 }
@@ -46,13 +50,7 @@ function PictureBox({ src, alt }: { src?: string; alt: string }) {
   // Provider URLs are dynamic. Load them directly without a public image proxy.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      alt={alt}
-      src={url}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setBroken(true)}
-    />
+    <img alt={alt} src={url} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
   )
 }
 
@@ -77,22 +75,26 @@ function ShowCard({ show }: { show: Show }) {
 
   return (
     <article className={s.card}>
-      <Link href={"/shows/" + encodeURIComponent(show.id)} className={s.show}>
-        <PictureBox
-          src={show.images?.find((p) => p.kind === "poster")?.url}
-          alt={show.title + " poster"}
-        />
-        <div>
-          <strong dir="auto">{show.title}</strong>
-          <small>
-            {[show.first_air_date?.slice(0, 4), show.genres?.[0]].filter(Boolean).join(" · ")}
-          </small>
-          <span>Show details ↗</span>
-        </div>
-      </Link>
-      <button className={s.castButton} aria-expanded={expanded} onClick={toggleCast}>
-        {expanded ? "Hide characters −" : "See characters +"}
-      </button>
+      {!show.portraits_only && (
+        <>
+          <Link href={"/shows/" + encodeURIComponent(show.id)} className={s.show}>
+            <PictureBox
+              src={show.images?.find((p) => p.kind === "poster")?.url}
+              alt={show.title + " poster"}
+            />
+            <div>
+              <strong dir="auto">{show.title}</strong>
+              <small>
+                {[show.first_air_date?.slice(0, 4), show.genres?.[0]].filter(Boolean).join(" · ")}
+              </small>
+              <span>Show details ↗</span>
+            </div>
+          </Link>
+          <button className={s.castButton} aria-expanded={expanded} onClick={toggleCast}>
+            {expanded ? "Hide characters −" : "See characters +"}
+          </button>
+        </>
+      )}
       {expanded && (
         <div className={s.cast}>
           {error
@@ -103,10 +105,7 @@ function ShowCard({ show }: { show: Show }) {
                 ? "No characters listed yet."
                 : cast.slice(0, 8).map((c, i) => (
                     <figure key={i}>
-                      <PictureBox
-                        src={c.images?.find((p) => p.kind === "character")?.url}
-                        alt={c.name}
-                      />
+                      <PictureBox src={c.images?.find((p) => p.kind === "character")?.url} alt={c.name} />
                       <figcaption dir="auto">{c.name}</figcaption>
                     </figure>
                   ))}
@@ -116,7 +115,15 @@ function ShowCard({ show }: { show: Show }) {
   )
 }
 
-export function Turn({ message }: { message: Message }) {
+export function Turn({
+  message,
+  onChoose,
+  choicesRef,
+}: {
+  message: Message
+  onChoose?: (option: string) => void
+  choicesRef?: Ref<HTMLDivElement>
+}) {
   const user = message.role === "user"
   const cards = message.cards ?? []
   const refs = [...(message.sources ?? []), ...cards.flatMap((c) => c.sources ?? [])]
@@ -150,6 +157,15 @@ export function Turn({ message }: { message: Message }) {
           </Markdown>
         )}
       </div>
+      {!user && onChoose && !!message.options?.length && (
+        <div ref={choicesRef} className={s.choices} dir="auto" role="group" aria-label="Suggested replies">
+          {message.options.map((option) => (
+            <button type="button" key={option} dir="auto" onClick={() => onChoose(option)}>
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
       {cards.length > 0 && (
         <div className={s.cards}>
           {cards.map((show) => (

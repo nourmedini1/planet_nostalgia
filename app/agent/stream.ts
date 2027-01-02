@@ -48,3 +48,31 @@ export function safeURL(value?: string) {
     /* Skip malformed evidence links. */
   }
 }
+
+// Old messages predate per-turn card selection. Hide repeated attachments at
+// render time without editing anyone's saved conversation or explicit requests.
+export function visibleTurns<
+  T extends {
+    role: string
+    content: string
+    cards?: { id: string }[]
+    sources?: { url: string }[]
+    presentation_version?: number
+  },
+>(messages: T[]): T[] {
+  const seen = new Set<string>()
+  const cited = new Set<string>()
+  return messages.map((message, index) => {
+    if (message.role !== "assistant") return message
+    const asked = messages[index - 1]?.content || ""
+    const legacy =
+      !message.presentation_version &&
+      !/poster|picture|portrait|photo|image|card|affiche|fiche|صور|ملصق|بطاق/i.test(asked)
+    const cards = message.cards?.filter((card) => !legacy || !seen.has(card.id))
+    const duplicate = cards && cards.length !== message.cards?.length
+    const sources = duplicate ? message.sources?.filter((s) => !cited.has(s.url)) : message.sources
+    for (const card of cards ?? []) seen.add(card.id)
+    for (const s of sources ?? []) cited.add(s.url)
+    return duplicate ? { ...message, cards, sources } : message
+  })
+}
