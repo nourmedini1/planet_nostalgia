@@ -4,6 +4,7 @@ import { fail, HttpError } from "../http"
 import type { ToolContext } from "../context"
 import { guide, type Reply } from "./guide"
 import { locked, handles } from "./locks"
+import { mutateQuiz, publicQuiz } from "./quizzes"
 import { indexMemory } from "../vectors"
 
 type Row = Record<string, any>
@@ -80,19 +81,65 @@ export async function cancelRun(id: string, userId: string) {
   })
 }
 
-function language(text: string): ToolContext["language"] {
+function language(text: string, previous: ToolContext["language"] = "en"): ToolContext["language"] {
   if (/[\u0600-\u06ff]/.test(text)) return "ar"
   if (
-    /[àâçéêîôù]|\b(je|dessin|avec|elle|dans|une|cherche|comment|quel|série|souviens|était|bonjour|pour|reprendre)\b/i.test(
+    /\b(je|dessin|avec|elle|dans|une|cherche|quel|série|souviens|bonjour|pour|reprendre|moi|merci|voir|regarder|donne|est|ça|peux|oui|non|personnage|affiche|aussi|autre|sais|était)\b|[àâçêîôù]/i.test(
       text,
     )
   )
     return "fr"
-  return "en"
+  if (
+    /\b(i|what|watch|show|who|hello|where|why|the|is|it|another|thanks|yes|no|please|can|about|tell|which|give|how|want|find|again)\b/i.test(
+      text,
+    )
+  )
+    return "en"
+  return previous
 }
 const stop = /^(?:stop|cancel|cancel (?:the|this) (?:quiz|search)|annule[r]?|arrête|توقف|ألغ|إلغاء)[.!\s]*$/iu
 const continuing = /^(?:resume|continue|reprendre|reprends|استأنف|واصل)(?:\s|$)/i
-const choice = /^(?:[a-d]|[1-4])[.)!\s]*$/i
+const pauseQuiz =
+  /^(?:pause(?: (?:the |my )?quiz)?|pause du quiz|mets le quiz en pause|أوقف المسابقة مؤقتا)[.!\s]*$/iu
+const resumeQuiz =
+  /^(?:resume|continue|reprends|reprendre|استأنف|واصل) (?:(?:the |my |le )?quiz|المسابقة)[.!\s]*$/iu
+function chosenOption(text: string, options: string[]) {
+  const match = /^(?:(?:option|answer|réponse|choix|الخيار)\s+)?([a-d1-4١-٤])[.)!\s]*$/iu.exec(text)
+  if (match) return "abcd1234١٢٣٤".indexOf(match[1].toLowerCase()) % 4
+  return options.findIndex((o) => o.trim().toLowerCase() === text.toLowerCase())
+}
+type QuizTurn = { quiz: Row; option: number; action: "pause" | "resume" | "answer" }
+async function quizReply({ quiz, option, action }: QuizTurn, ctx: ToolContext): Promise<Reply> {
+  const q =
+    action === "answer"
+      ? await mutateQuiz(
+          { quiz_id: quiz.id, question_id: quiz.questions[quiz.answers.length].id, option },
+          ctx.userId,
+          ctx,
+        )
+      : publicQuiz({ ...quiz, status: action === "resume" ? "active" : "paused" })
+  const feedback = {
+    pause: { en: "Quiz paused.", fr: "Quiz en pause.", ar: "تم إيقاف المسابقة مؤقتًا." },
+    resume: {
+      en: "Let’s pick up where you left off.",
+      fr: "On reprend là où tu en étais.",
+      ar: "لنكمل من حيث توقفنا.",
+    },
+    right: { en: "That’s right!", fr: "Bonne réponse !", ar: "إجابة صحيحة!" },
+    wrong: { en: "Not quite.", fr: "Pas tout à fait.", ar: "إجابة غير صحيحة." },
+  }
+  const key = action === "answer" ? (q.last_feedback.correct ? "right" : "wrong") : action
+  return {
+    text: feedback[key][ctx.language] + " " + q.score + "/" + q.total,
+    cards: [],
+    sources: [],
+    quiz_id: q.id,
+    telemetry: {
+      route: "quiz",
+      tools: [{ name: action === "answer" ? "answer_quiz" : "quiz_action", ok: true }],
+    },
+  }
+}
 type Runner = typeof guide
 
 export async function start(
@@ -101,11 +148,21 @@ export async function start(
   text: string,
   resume?: string,
   runner: Runner = guide,
+  replyTo?: string,
 ) {
   const store = await db()
   return locked(cid, async () => {
     await owned("conversations", cid, userId)
     const owner = { conversation_id: cid, user_id: userId }
+    // Check under the same lock as start/interrupt so a double click or another tab
+    // cannot submit an outdated choice and abort the new turn.
+    if (replyTo) {
+      const latest = await store
+        .collection("messages")
+        .findOne({ conversation_id: cid }, { sort: { created_at: -1, _id: -1 } })
+      if (resume || latest?.role !== "assistant" || latest.id !== replyTo || !latest.options?.includes(text))
+        fail(409, "This question has already changed. Reopen the latest message.")
+    }
     const cancelling = stop.test(text)
     const waiting = await store
       .collection("activities")
@@ -120,12 +177,20 @@ export async function start(
         fail(404, "No saved activity found.")
     }
     // An answer to this question continues the current quiz. Other topics leave a checkpoint.
-    const keep =
-      quiz &&
-      (choice.test(text) ||
-        quiz.questions[quiz.answers.length]?.options?.some(
-          (o: string) => o.toLowerCase() === text.toLowerCase(),
-        ))
+    const options = quiz?.questions[quiz.answers.length]?.options ?? []
+    const option = chosenOption(text, options)
+    const keep = !!quiz && option >= 0 && option < options.length && !resume && !replyTo
+    let direct: QuizTurn | undefined
+    if (keep && !handles.active.has(cid)) direct = { quiz, option, action: "answer" }
+    else if (quiz && pauseQuiz.test(text)) direct = { quiz, option, action: "pause" }
+    if (resumeQuiz.test(text) && !resume) {
+      const paused = await store
+        .collection("quiz_sessions")
+        .find({ ...owner, status: "paused" })
+        .limit(2)
+        .toArray()
+      if (paused.length === 1 && !quiz) resume = paused[0].id
+    }
     if (!keep || handles.active.has(cid)) await interrupt(cid, cancelling)
     if (continuing.test(text) && !resume) {
       const recent = await store
@@ -141,6 +206,12 @@ export async function start(
             { ...owner, id: resume, status: "paused" },
             { $set: { status: "active" }, $inc: { revision: 1 } },
           )
+    if (resume) {
+      const resumed = await store
+        .collection("quiz_sessions")
+        .findOne({ ...owner, id: resume, status: "active" })
+      if (resumed) direct = { quiz: resumed, option: -1, action: "resume" }
+    }
     const chat = await store
       .collection("conversations")
       .findOneAndUpdate(
@@ -179,12 +250,13 @@ export async function start(
     const controller = new AbortController()
     handles.active.set(cid, { id: run.id, controller })
     await event(run, "started", { generation: run.generation })
+    const memory = await store.collection("working_memory").findOne(owner)
     const ctx: ToolContext = {
       userId,
       conversationId: cid,
       runId: run.id,
       signal: controller.signal,
-      language: language(text),
+      language: language(text, memory?.language),
       async check() {
         controller.signal.throwIfAborted()
         if (
@@ -197,7 +269,9 @@ export async function start(
         controller.signal.throwIfAborted()
       },
     }
-    return { run, execute: () => execute(run, text, ctx, controller, resume, runner, waiting?.id) }
+    const action = direct
+    const handle = runner === guide && action ? async () => quizReply(action, ctx) : runner
+    return { run, execute: () => execute(run, text, ctx, controller, resume, handle, waiting) }
   })
 }
 
@@ -208,7 +282,7 @@ async function execute(
   controller: AbortController,
   resume: string | undefined,
   runner: Runner,
-  waitingId?: string,
+  waiting?: Row | null,
 ) {
   const store = await db(),
     cid = ctx.conversationId
@@ -243,26 +317,34 @@ async function execute(
       payload: { ...owner, short_summary: reply.text.slice(0, 500) },
       updated_at: now(),
     }
-    const remember = process.env.OPENROUTER_API_KEY && !reply.clarification && !stop.test(text)
+    const remember =
+      process.env.OPENROUTER_API_KEY &&
+      !reply.clarification &&
+      reply.focus?.length &&
+      !reply.quiz_id &&
+      !stop.test(text)
     await locked(cid, async () => {
       await ctx.check()
-      await store
-        .collection("activities")
-        .updateOne(
-          { id: run.id },
-          {
-            $set: {
-              status: reply.clarification ? "active" : "completed",
-              waiting_for_clue: !!reply.clarification,
-              updated_at: now(),
-            },
+      const moreClues =
+        reply.clarification || reply.telemetry.tools?.some((t: Row) => t.name === "identify_show" && t.ok)
+      const saved = resume ? await store.collection("activities").findOne({ ...owner, id: resume }) : waiting
+      const clues = [saved?.text, resume ? null : text].filter(Boolean).join("\n").slice(-3000)
+      await store.collection("activities").updateOne(
+        { id: run.id },
+        {
+          $set: {
+            status: reply.clarification ? "active" : "completed",
+            waiting_for_clue: !!reply.clarification,
+            ...(reply.clarification && clues ? { text: clues } : {}),
+            updated_at: now(),
           },
-        )
+        },
+      )
       // A follow-up replaces its previous checkpoint. A different topic leaves it paused.
-      if (waitingId && !resume && reply.telemetry.tools?.some((t: Row) => t.name === "identify_show" && t.ok))
+      if (waiting && !resume && moreClues)
         await store
           .collection("activities")
-          .updateOne({ ...owner, id: waitingId, status: "paused" }, { $set: { status: "completed" } })
+          .updateOne({ ...owner, id: waiting.id, status: "paused" }, { $set: { status: "completed" } })
       if (resume)
         await store
           .collection("activities")
@@ -271,20 +353,33 @@ async function execute(
         id: randomUUID(),
         role: "assistant",
         content: reply.text,
+        presentation_version: 1,
         cards: reply.cards,
+        ...(reply.quiz_id ? { quiz_id: reply.quiz_id } : {}),
+        ...(reply.options?.length ? { options: reply.options } : {}),
         sources: reply.sources,
         conversation_id: cid,
         run_id: run.id,
         created_at: now(),
       }
       await store.collection("messages").insertOne(msg)
+      const memory = await store.collection("working_memory").findOne(owner)
+      const focus =
+        reply.focus ?? (reply.cards.length ? reply.cards.map(({ id, title }) => ({ id, title })) : undefined)
+      const shown = [
+        ...new Set([
+          ...(memory?.shown_ids ?? []),
+          ...reply.cards.filter((c) => !c.portraits_only).map((c) => c.id),
+        ]),
+      ]
       await store.collection("working_memory").updateOne(
         { conversation_id: cid },
         {
           $set: {
             ...owner,
             latest_message_id: msg.id,
-            show_ids: reply.cards.map((c) => c.id),
+            ...(focus ? { focus, show_ids: focus.map((c) => c.id) } : {}),
+            shown_ids: shown.slice(-40),
             language: ctx.language,
             updated_at: now(),
           },

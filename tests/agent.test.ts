@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { db, closeDb } from "../lib/db"
 import { start, recover, owned, cancelRun } from "../lib/agent/runs"
-import { publicQuiz, mutateQuiz, validateQuestions, ownedQuiz } from "../lib/agent/quizzes"
+import { publicQuiz, mutateQuiz, validateQuestions, quizCandidates, ownedQuiz } from "../lib/agent/quizzes"
 import { allTools } from "../lib/agent/tools"
 import { handles } from "../lib/agent/locks"
 import { embed } from "../lib/vectors"
@@ -186,4 +186,131 @@ test("embedding validates media and dimensions without network access", async (t
   } finally {
     delete process.env.OPENROUTER_API_KEY
   }
+})
+
+test("choices survive reload, reject stale or unoffered selections before interrupting, and keep chat focus", async () => {
+  const cid = await chat()
+  const store = await db()
+  const first = await start(cid, uid, "Parle-moi de Gravity Falls", undefined, async () => ({
+    ...response,
+    cards: [{ id: "g", title: "Gravity Falls" }],
+  }))
+  await first.execute()
+  const question = await start(cid, uid, "Où regarder ?", undefined, async () => ({
+    ...response,
+    text: "Dans quel pays ?",
+    options: ["France", "Canada"],
+  }))
+  await question.execute()
+  const messages = store.collection("messages")
+  const ask = await messages.findOne({ run_id: question.run.id, role: "assistant" })
+  assert.deepEqual(ask?.options, ["France", "Canada"])
+  await assert.rejects(start(cid, uid, "Other", undefined, undefined, ask!.id), /question/)
+  const next = await start(
+    cid,
+    uid,
+    "France",
+    undefined,
+    async (_, ctx) => {
+      assert.equal(ctx.language, "fr")
+      return response
+    },
+    ask!.id,
+  )
+  await assert.rejects(start(cid, uid, "Canada", undefined, undefined, ask!.id), /question/)
+  assert.equal((await owned("runs", next.run.id, uid)).status, "running")
+  await next.execute()
+  assert.equal(await messages.countDocuments({ conversation_id: cid, content: "France" }), 1)
+  const memory = await store.collection("working_memory").findOne({ conversation_id: cid })
+  assert.deepEqual(memory?.focus, [{ id: "g", title: "Gravity Falls" }])
+  assert.deepEqual(memory?.shown_ids, ["g"])
+})
+
+test("typed quiz controls and choices work without an AI round trip and score the current question once", async () => {
+  const cid = await chat()
+  const q = await makeQuiz(cid)
+  const play = async (text: string) => {
+    const turn = await start(cid, uid, text)
+    await turn.execute()
+    assert.equal((await owned("runs", turn.run.id, uid)).status, "completed")
+    return ownedQuiz(q.id, uid, cid)
+  }
+  assert.equal((await play("pause quiz")).status, "paused")
+  assert.equal((await play("resume the quiz")).status, "active")
+  const result = await play("B")
+  assert.equal(result.score, 1)
+  assert.equal(result.status, "completed")
+  assert.equal(result.answers.length, 1)
+  assert.equal((await mutateQuiz({ quiz_id: q.id, question_id: q.questions[0].id, option: 1 }, uid)).score, 1)
+})
+
+test("successive clues are kept in a single resumable checkpoint", async () => {
+  const cid = await chat()
+  const runner = async () => ({
+    ...response,
+    clarification: true,
+    options: ["1990s", "2000s"],
+    text: "When?",
+  })
+  const a = await start(cid, uid, "A talking dog", undefined, runner)
+  await a.execute()
+  const b = await start(cid, uid, "2000s", undefined, runner)
+  await b.execute()
+  const activities = (await db()).collection("activities")
+  assert.equal((await activities.findOne({ id: a.run.id }))?.status, "completed")
+  assert.equal((await activities.findOne({ id: b.run.id }))?.text, "A talking dog\n2000s")
+})
+
+test("semantic recall is scoped to the current user and conversation, including the returned payload", async (t) => {
+  const { recall } = await import("../lib/vectors")
+  const cid = await chat()
+  process.env.OPENROUTER_API_KEY = "fixture"
+  try {
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      if (url.includes("openrouter.ai"))
+        return Response.json({
+          data: [{ index: 0, embedding: Array(Number(process.env.EMBEDDING_DIMENSIONS || 768)).fill(0.1) }],
+        })
+      const { filter } = JSON.parse(String(init.body))
+      assert.deepEqual(filter.must, [
+        { key: "user_id", match: { value: uid } },
+        { key: "conversation_id", match: { value: cid } },
+      ])
+      return Response.json({
+        result: {
+          points: [
+            { payload: { user_id: uid, conversation_id: cid, short_summary: "right chat" } },
+            { payload: { user_id: uid, conversation_id: "other", short_summary: "previous show" } },
+            { payload: { user_id: "other", conversation_id: cid, short_summary: "private" } },
+          ],
+        },
+      })
+    })
+    assert.deepEqual(await recall(uid, cid, "the show", new AbortController().signal), ["right chat"])
+  } finally {
+    delete process.env.OPENROUTER_API_KEY
+  }
+})
+
+test("quiz repair retains only cited, distinct questions and never repeats an accepted question", () => {
+  const question = raw.questions[0]
+  const another = { ...question, question: "Which year saw the first episode?" }
+  const batch = {
+    questions: [
+      question,
+      { ...question, evidence_quote: "Unrelated text from somewhere else." },
+      question,
+      another,
+    ],
+  }
+  const selected = quizCandidates(batch, facts, [])
+  assert.deepEqual(
+    selected.map((q) => q.question),
+    [question.question, another.question],
+  )
+  assert.deepEqual(
+    quizCandidates(batch, facts, [question.question]).map((q) => q.question),
+    [another.question],
+  )
+  assert.equal(quizCandidates({ questions: [{ ...question, correct_index: 8 }] }, facts, []).length, 0)
 })

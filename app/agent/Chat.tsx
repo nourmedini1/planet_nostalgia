@@ -1,10 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { api } from "../../components/client"
 import { Challenge, Turn, type Message, type Quiz } from "./Cards"
-import { recoverStream, runError, running, showPrompt, type Run } from "./stream"
+import { recoverStream, runError, running, showPrompt, visibleTurns, type Run } from "./stream"
 import Television from "./Television"
 import s from "./chat.module.css"
 
@@ -15,6 +15,13 @@ type History = {
   latest_run?: Run
   quizzes: Quiz[]
   activities: Activity[]
+}
+const progress: Record<string, string> = {
+  planning: "Reading your message…",
+  searching: "Looking for a match…",
+  availability: "Checking where you can watch…",
+  quiz: "Preparing your quiz…",
+  verifying: "Checking the answer…",
 }
 const prompts = [
   ["Find a cartoon", "I remember a teenage robot who wanted to fit in at school. What was that show?"],
@@ -42,6 +49,7 @@ export default function Chat() {
   const [showHistory, setShowHistory] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const latestChoices = useRef<HTMLDivElement>(null)
   const generation = useRef(0)
   const events = useRef<EventSource | null>(null)
   const session = useRef<Promise<{ mode: string }> | null>(null)
@@ -68,7 +76,7 @@ export default function Chat() {
   async function load(id: string, turn: number) {
     const data = await api<History>("/conversations/" + id)
     if (turn !== generation.current) return
-    setMessages(data.messages)
+    setMessages(visibleTurns(data.messages))
     setQuizzes(data.quizzes)
     setPaused(data.activities.filter((a) => a.status === "paused" && a.kind !== "quiz"))
     setPartial("")
@@ -142,9 +150,14 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const last = messages.at(-1)
+  const canChoose = ready && !pending && !runId && !quizzes.some((q) => q.status === "active")
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "nearest" })
-  }, [messages, partial, status, quizzes])
+    // Choice buttons mount after the saved reply loads. Keep them above the composer,
+    // even when a chat has several paused activities below the question.
+    const target = latestChoices.current ?? bottom.current
+    target?.scrollIntoView({ block: "nearest" })
+  }, [messages, partial, status, quizzes, canChoose])
 
   function listen(id: string, rid: string, turn: number, after = 0) {
     events.current?.close()
@@ -191,7 +204,8 @@ export default function Chat() {
         cursor = seq
         if (kind === "delta") setPartial((old) => old + data.text)
         else if (kind === "message") setPartial(data.text)
-        else if (["started", "progress", "tool_result"].includes(kind)) setStatus("Checking the details…")
+        else if (kind === "progress") setStatus(progress[data.status] || "Checking the details…")
+        else if (kind === "started" || kind === "tool_result") setStatus("Following your clues…")
         else void finish()
       })
     }
@@ -213,7 +227,7 @@ export default function Chat() {
     }
   }
 
-  async function send(value: string, resume?: string) {
+  async function send(value: string, resume?: string, replyTo?: string) {
     value = value.trim()
     if (!ready || pending || !value) return
     const turn = detach()
@@ -233,10 +247,17 @@ export default function Chat() {
       const run = await post<Run>("/conversations/" + id + "/messages", {
         text: value,
         resume_activity_id: resume,
+        reply_to: replyTo,
       })
       if (turn === generation.current) listen(id, run.id, turn)
-    } catch {
+    } catch (e) {
       if (turn !== generation.current) return
+      if (replyTo && e instanceof Error && "status" in e && e.status === 409) {
+        await load(id, turn).catch(() =>
+          setError("This question changed. Reopen the chat to see the latest reply."),
+        )
+        return
+      }
       setStatus("")
       setError("I couldn’t confirm that message. Please check your chat before sending it again.")
       if (!id) {
@@ -247,7 +268,7 @@ export default function Chat() {
       try {
         const state = await api<History>("/conversations/" + id)
         if (turn !== generation.current) return
-        setMessages(state.messages)
+        setMessages(visibleTurns(state.messages))
         const last = state.messages.filter((m) => m.role === "user").at(-1)
         if (last?.content === value && state.latest_run) {
           setError(runError(state.latest_run))
@@ -304,6 +325,13 @@ export default function Chat() {
     } finally {
       if (turn === generation.current) setPending(false)
     }
+  }
+
+  const results = new Map<string, Quiz>()
+  for (const q of quizzes) {
+    if (!["completed", "finished"].includes(q.status)) continue
+    const turn = messages.findLast((m) => m.quiz_id === q.id)
+    if (turn) results.set(turn.id, q)
   }
 
   return (
@@ -368,7 +396,20 @@ export default function Chat() {
             ) : (
               <div className={s.thread}>
                 {messages.map((message) => (
-                  <Turn key={message.id} message={message} />
+                  <Fragment key={message.id}>
+                    <Turn
+                      message={message}
+                      choicesRef={latestChoices}
+                      onChoose={
+                        message === last && canChoose
+                          ? (value) => void send(value, undefined, message.id)
+                          : undefined
+                      }
+                    />
+                    {results.has(message.id) && (
+                      <Challenge quiz={results.get(message.id)!} disabled onAction={() => {}} />
+                    )}
+                  </Fragment>
                 ))}
                 {partial ? (
                   <Turn message={{ id: "pending", role: "assistant", content: partial }} />
@@ -380,7 +421,7 @@ export default function Chat() {
                   )
                 )}
                 {quizzes
-                  .filter((q) => q.status !== "cancelled")
+                  .filter((q) => ["active", "paused"].includes(q.status))
                   .map((q) =>
                     q.status === "paused" ? (
                       <div className={s.resume} key={q.id}>
@@ -434,7 +475,11 @@ export default function Chat() {
               rows={2}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Tell me what you remember…"
+              placeholder={
+                canChoose && last?.options?.length
+                  ? "Choose an option or type your own answer…"
+                  : "Tell me what you remember…"
+              }
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()

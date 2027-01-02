@@ -150,7 +150,7 @@ export async function semanticSearch(query: string, limit: number, signal?: Abor
   return [...top.values()].slice(0, limit)
 }
 
-export async function recall(user_id: string, query: string, signal: AbortSignal) {
+export async function recall(user_id: string, conversation_id: string, query: string, signal: AbortSignal) {
   if (!process.env.OPENROUTER_API_KEY) return []
   const result = await vectorRequest(
     memory,
@@ -159,13 +159,18 @@ export async function recall(user_id: string, query: string, signal: AbortSignal
       query: await embed(query, signal),
       limit: 3,
       score_threshold: 0.65,
-      filter: { must: [{ key: "user_id", match: { value: user_id } }] },
+      filter: {
+        must: [
+          { key: "user_id", match: { value: user_id } },
+          { key: "conversation_id", match: { value: conversation_id } },
+        ],
+      },
       with_payload: true,
     },
     signal,
   )
   return (result?.points || [])
-    .filter((p: Row) => p.payload.user_id === user_id)
+    .filter((p: Row) => p.payload.user_id === user_id && p.payload.conversation_id === conversation_id)
     .map((p: Row) => p.payload.short_summary)
 }
 export async function indexMemory(record: Row, signal?: AbortSignal) {

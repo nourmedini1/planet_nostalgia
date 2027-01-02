@@ -116,9 +116,20 @@ export async function agentRoutes(req: Request, path: string[]) {
   }
   if (post && action === "messages") {
     const data = z
-      .object({ text: z.string().trim().min(1).max(3000), resume_activity_id: z.string().max(150).nullish() })
+      .object({
+        text: z.string().trim().min(1).max(3000),
+        resume_activity_id: z.string().max(150).nullish(),
+        reply_to: z.string().uuid().optional(),
+      })
       .parse(await body(req))
-    const { run, execute } = await start(id, uid, data.text, data.resume_activity_id || undefined)
+    const { run, execute } = await start(
+      id,
+      uid,
+      data.text,
+      data.resume_activity_id || undefined,
+      undefined,
+      data.reply_to,
+    )
     after(execute)
     return json(run, 202)
   }

@@ -1,5 +1,15 @@
 # Validation notes
 
+## Chat follow-ups and suggested replies, 2 January 2027
+
+Local Next.js production build with separate test databases and a 105-title copy of the public catalog. Claude and the external services used live credentials. No deployment was performed for this check.
+
+- The original seven-message conversation displayed five poster cards. The revised conversation displayed two, for the two shows introduced. Jenny’s name, the empty review sample, the country question, the French listings and the closing reply did not repeat the card.
+- The eight scene cases each found the intended show with a poster and an episode citation. Seven links matched the reference URL exactly. For *The Hollow*, TMDB and the TVmaze reference both identified season 2, episode 6. These searches took 29–65 seconds with two concurrent test sessions.
+- All four unclear cases returned one question, three to five suggested replies and no candidate card. The cases covered English, French, Arabic and conflicting memories.
+- Chrome checks covered desktop and mobile layouts, reload, button selection and typing. The API rejected a repeated choice. The quiz check exercised Stop, scoring, duplicate answers, switching topics and resuming. One earlier attempt rejected a quiz batch. After adding a bounded replacement pass, the five-question run passed.
+- The offline suite passed 53 tests. It includes a fixture for missing portraits, wrong IDs, old chat attachments, privacy boundaries and stale choices. These checks cover known examples. Provider data and model results can vary between runs.
+
 ## Release pipeline rehearsal on 2 January 2027
 
 [Draft PR #2](https://github.com/nourmedini1/planet_nostalgia/pull/2) exercised the real GitHub Actions check on a clean runner. A missing Next.js type generation step caused the initial required check to fail. GitHub marked the PR blocked. After generating declarations and making the shell condition explicit, the [hosted check passed](https://github.com/nourmedini1/planet_nostalgia/actions/runs/53290712454). That run covered the 36 application tests and eight deployment tests. A ninth deployment test subsequently added the shutdown schedule and identity permissions. Run them with `python3 -m unittest discover -s tests -p test_deployment.py`.

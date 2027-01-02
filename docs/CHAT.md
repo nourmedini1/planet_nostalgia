@@ -68,9 +68,33 @@ if (saved) {
 }
 ```
 
+## Suggested replies and show cards
+
+A follow-up question can have an `options` array with two to five short labels. Render them as buttons only on the latest unanswered assistant message. Keep the text box available for a different answer. A selected label is a normal message sent with the question's ID.
+
+```js
+const question = (await chatApi(path)).messages.at(-1)
+if (question?.role === "assistant" && question.options?.length) {
+  // Run after the viewer clicks an option.
+  const next = await chatApi(path + "/messages", {
+    text: question.options[0],
+    reply_to: question.id,
+  })
+  watch(next.id)
+}
+```
+
+A stale choice or a label outside that question's options returns 409. Reload the chat in that case. The server checks the question before interrupting any newer work. For a typed answer, omit `reply_to`. Quiz answers use their own scoring endpoint below.
+
+The agent uses recent completed turns, the current titles in order and conversation-specific recall. For a new request it selects tools, collects evidence and returns a structured answer. The server checks the cited results and selected titles before publishing text. An unsupported selection gets one correction pass without repeating actions. Uncertain identification keeps the candidate list hidden and asks for a clue. A remembered scene needs episode evidence.
+
+A show lookup alone does not display a poster. New matches and recommendations can have cards. A follow-up about a character, rating, quiz or streaming provider usually has none. Ask for the poster to bring it back. A card marked `portraits_only` contains character pictures. If the portrait is missing, the agent can offer the show poster separately. The browser also hides repeated automatic cards in old conversations without rewriting them.
+
+The stream reports short progress updates while the agent works. It then sends the verified public text in paragraphs. Tool arguments, drafts and quiz keys stay off the stream.
+
 ## Play a quiz
 
-Ask for a quiz through the message endpoint. The default is five spoiler-light questions with four choices each. For episode-specific questions, include the season and last episode watched. Once the reply completes, read the latest quiz from the conversation.
+Ask for a quiz through the message endpoint. The server checks each question against a cited fact and tries once to replace rejected questions. It saves the quiz only when the requested number passes. The default is five spoiler-light questions with four choices each. For episode-specific questions, include the season and last episode watched. Once the reply completes, read the latest quiz from the conversation.
 
 ```js
 const quiz = (await chatApi(path)).quizzes.find(q => q.status === "active")
@@ -84,7 +108,7 @@ if (quiz?.question) {
 }
 ```
 
-`GET /quizzes/{id}` returns the saved score, count answered, total, status, current question and last feedback. The server scores each question once. Repeating an accepted answer returns the existing state. The next question is null while paused or after the quiz ends.
+`GET /quizzes/{id}` returns the saved score, count answered, total, status, current question and last feedback. The server scores each question once. A viewer can also type A–D, 1–4 or the exact option while the quiz is active. The server handles these choices without another model call. Repeating an accepted answer returns the existing state. The next question is null while paused or after the quiz ends.
 
 Send `{ "quiz_id": "<id>", "action": "pause" }` to `POST /quizzes/{id}/actions`. Other actions are `resume`, `finish` and `cancel`. Use the returned quiz to update the controls. A completed, finished or cancelled quiz cannot resume.
 
