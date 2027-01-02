@@ -5,10 +5,10 @@ cd /etc/planet
 # Only the TLS server includes this file. The VM fails closed on a missing login.
 : > /tmp/access.conf
 if [ "${DEMO_AUTH:-}" = required ]; then
-  test -n "$SITE_HOST" && test -s /run/secrets/demo_auth || {
+  if [ -z "$SITE_HOST" ] || [ ! -s /run/secrets/demo_auth ]; then
     echo 'Configure the HTTPS hostname and demo login before starting Nginx.' >&2
     exit 1
-  }
+  fi
   printf '%s\n' 'auth_basic "Planet Nostalgia demo";' 'auth_basic_user_file /run/secrets/demo_auth;' > /tmp/access.conf
 fi
 if [ -z "$SITE_HOST" ]; then
