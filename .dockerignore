@@ -28,3 +28,4 @@
 **/*.key
 **/credentials.json
 **/node_modules
+!deploy/storage-version

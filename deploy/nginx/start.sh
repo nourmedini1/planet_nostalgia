@@ -30,6 +30,7 @@ else
     exit 1
   fi
   export profile
+  # shellcheck disable=SC2016
   envsubst '$SITE_HOST $profile' < https.conf > /tmp/site.conf
 fi
 exec nginx -c /etc/planet/nginx.conf -g 'daemon off;'
