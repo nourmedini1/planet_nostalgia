@@ -34,6 +34,7 @@ case "$*" in
   *"vm start"*) echo PowerState/running > "$PN_HOME/power" ;;
   *run-command*)
     while [[ $1 != --scripts ]]; do shift; done
+    sh -n "${2#@}"
     if [[ -z ${FAILED:-} ]]; then tail -1 "${2#@}"; fi ;;
   *) exit 4 ;;
 esac
@@ -78,6 +79,45 @@ esac
                                 capture_output=True, timeout=10)
         self.assertEqual(result.returncode == 0, ok, result.stderr)
         return self.log.read_text()
+
+    def test_cloud_setup_limits_permissions_and_schedules_paris_shutdown(self):
+        self.mock("az", r"""
+vm="$AZURE_VM_ID"
+scope=${vm%/providers/*}
+case "$*" in
+  "account show --query id"*) echo test ;;
+  "account show --query tenantId"*) echo tenant ;;
+  "group show"*) echo "$scope" ;;
+  "vm show -g"*) echo "$vm" ;;
+  "vm show --ids"*) echo francecentral ;;
+  "rest --method put"*)
+    while [[ $1 != --body ]]; do shift; done
+    echo "$2" > "$PN_HOME/schedule" ;;
+  "rest --method get"*) cat "$PN_HOME/schedule" ;;
+  "identity show"*principalId*) echo principal ;;
+  "identity show"*clientId*) echo client ;;
+  "identity "*) : ;;
+  "role definition list --name Planet"*) : ;;
+  "role definition create"*) echo "$5" > "$PN_HOME/role"; echo role-id ;;
+  "role definition list --name role-id"*) jq '[{roleType:"CustomRole",assignableScopes:.AssignableScopes,permissions:[{actions:.Actions,dataActions:[]}]}]' "$PN_HOME/role" ;;
+  "role assignment list"*)
+    if [[ -f $PN_HOME/assigned ]]; then
+      jq -nc --arg vm "$vm" '[{principalId:"principal",scope:$vm,roleDefinitionId:"/roles/role-id"}]'
+    else echo '[]'; fi ;;
+  "role assignment create"*) touch "$PN_HOME/assigned" ;;
+  *) exit 7 ;;
+esac
+""")
+        calls = self.invoke("connect.sh", "demo", "demo")
+        self.assertIn("repo:nourmedini1@124443571/planet_nostalgia@1485930096:environment:production", calls)
+        self.assertIn("--scope " + self.env["AZURE_VM_ID"], calls)
+        self.assertNotIn("Contributor", calls)
+        permissions = json.loads((self.work / "role").read_text())["Actions"]
+        self.assertEqual({action.split("virtualMachines/")[-1] for action in permissions},
+                         {"read", "instanceView/read", "start/action", "deallocate/action", "runCommand/action"})
+        schedule = json.loads((self.work / "schedule").read_text())["properties"]
+        self.assertEqual(schedule["dailyRecurrence"]["time"], "2300")
+        self.assertEqual(schedule["timeZoneId"], "Romance Standard Time")
 
     def test_owner_branch_and_rerun_checks_precede_azure(self):
         for changed in [dict(GITHUB_ACTOR_ID="1"), dict(GITHUB_TRIGGERING_ACTOR="another-user"),

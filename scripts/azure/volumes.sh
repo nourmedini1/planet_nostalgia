@@ -22,14 +22,17 @@ case "${1:-}" in
       docker volume inspect "$vol" >/dev/null
       mounts+=(--mount "type=volume,source=$vol,target=/snapshot/$name,readonly")
     done
-    mapfile -t active < <(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}')
+    ids=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.ID}}')
+    active=()
+    if [[ -n $ids ]]; then mapfile -t active <<< "$ids"; fi
     # Resume precisely the containers that were running, including on a broken SSH pipe.
     resume() {
       if (( ${#active[@]} )); then docker start "${active[@]}" >&2; fi
     }
     trap resume EXIT
     if (( ${#active[@]} )); then docker stop -t 90 "${active[@]}" >&2; fi
-    [[ -z $(docker ps --filter "label=com.docker.compose.project=$project" -q) ]]
+    running=$(docker ps --filter "label=com.docker.compose.project=$project" -q)
+    [[ -z $running ]]
     "${helper[@]}" "${mounts[@]}" "$image" --numeric-owner -czf - "${volumes[@]}"
     ;;
   restore)

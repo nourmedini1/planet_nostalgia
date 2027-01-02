@@ -23,7 +23,7 @@ az rest --method put --uri "$schedule" --body "$(jq -cn --arg vm "$vm" --arg reg
   {location:$region,properties:{status:"Enabled",taskType:"ComputeVmShutdownTask",
   dailyRecurrence:{time:"2300"},timeZoneId:"Romance Standard Time",targetResourceId:$vm,
   notificationSettings:{status:"Disabled",timeInMinutes:30}}}')" -o none
-az rest -m get --uri "$schedule" | jq -e --arg vm "$vm" '
+az rest --method get --uri "$schedule" | jq -e --arg vm "$vm" '
   .properties | .status=="Enabled" and .dailyRecurrence.time=="2300" and
   .timeZoneId=="Romance Standard Time" and .targetResourceId==$vm' >/dev/null
 echo 'Verified 23:00 Paris auto-shutdown.'
@@ -51,15 +51,23 @@ fi
 [[ -n $role_id && -n $principal && -n $client ]]
 az role definition list --name "$role_id" --scope "$scope" | jq -e --argjson expected "$permissions" '
   length==1 and .[0].roleType=="CustomRole" and .[0].assignableScopes==$expected.AssignableScopes and
-  (.[0].permissions | length==1 and .[0].dataActions==[] and
+  (.[0].permissions | length==1 and (.[0].dataActions // [])==[] and
    (.[0].actions|sort)==($expected.Actions|sort))' >/dev/null
-if ! az role assignment list --scope "$vm" | jq -e --arg p "$principal" --arg r "$role_id" --arg vm "$vm" \
-   'any(.[]; .principalId==$p and .scope==$vm and (.roleDefinitionId|endswith($r)))' >/dev/null; then
+assigned() {
+  az role assignment list --scope "$vm" --fill-principal-name false --fill-role-definition-name false |
+    jq -e --arg p "$principal" --arg r "$role_id" --arg vm "$vm" '
+      any(.[]; .principalId==$p and (.scope|ascii_downcase)==($vm|ascii_downcase) and
+      (.roleDefinitionId|endswith("/"+$r)))' >/dev/null
+}
+if ! assigned; then
   az role assignment create --role "$role_id" --assignee-object-id "$principal" \
     --assignee-principal-type ServicePrincipal --scope "$vm" -o none
 fi
-az role assignment list --scope "$vm" | jq -e --arg p "$principal" --arg r "$role_id" --arg vm "$vm" \
-  'any(.[]; .principalId==$p and .scope==$vm and (.roleDefinitionId|endswith($r)))' >/dev/null
+for _ in {1..12}; do
+  if assigned; then break; fi
+  sleep 5
+done
+assigned || { echo "Check permission to assign the custom role to this VM." >&2; exit 1; }
 echo 'Verified VM-scoped role assignment. Set these four production environment secrets in GitHub.'
 printf 'AZURE_CLIENT_ID=%s\nAZURE_TENANT_ID=%s\nAZURE_SUBSCRIPTION_ID=%s\nAZURE_VM_ID=%s\n' \
   "$client" "$tenant" "$sub" "$vm"

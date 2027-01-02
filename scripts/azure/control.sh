@@ -33,7 +33,8 @@ case "$action" in
       exit 0
     fi
     [[ $state = PowerState/running ]] || exit 1
-    if [[ $(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha) != "$PUBLISHED_SHA" ]]; then
+    head=$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)
+    if [[ $head != "$PUBLISHED_SHA" ]]; then
       echo 'A newer master revision is available. Skipping this deployment.'
       exit 0
     fi
@@ -56,6 +57,7 @@ if [[ $action != rollback ]]; then
 fi
 if [[ $action = start && $state != PowerState/running ]]; then
   if [[ $state = PowerState/deallocating ]]; then wait_for deallocated; fi
+  if [[ $state = PowerState/stopping ]]; then wait_for stopped; fi
   if [[ $state != PowerState/starting ]]; then az vm start --ids "$AZURE_VM_ID" --no-wait; fi
   wait_for running
 fi
@@ -72,12 +74,17 @@ marker="PN_OK_$(cat /proc/sys/kernel/random/uuid)"
 command_file=$(mktemp)
 trap 'rm -f "$command_file"' EXIT
 {
-  echo '#!/bin/sh'
-  echo 'set -eu'
-  echo 'umask 077'
-  echo "bash -s -- $args > /var/log/planet-rollout.log 2>&1 <<'PN_ROLLOUT'"
+  cat <<'WRAPPER'
+#!/bin/sh
+set -eu
+umask 077
+script=$(mktemp)
+trap 'rm -f "$script"' EXIT
+cat > "$script" <<'PN_ROLLOUT'
+WRAPPER
   cat rollout.sh
   echo PN_ROLLOUT
+  echo "bash \"\$script\" $args > /var/log/planet-rollout.log 2>&1"
   echo "echo $marker"
 } > "$command_file"
 out=$(az vm run-command invoke --ids "$AZURE_VM_ID" --command-id RunShellScript \

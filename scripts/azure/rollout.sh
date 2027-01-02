@@ -79,10 +79,11 @@ apply_release() (
   set -e
   use_release "$1"
   # Setup reuses generated passwords and refreshes only the allowlisted provider files.
-  docker compose run --rm --no-deps setup
+  docker compose run -T --interactive=false --rm --no-deps setup
   # Keep the existing database containers even when the new release uses a different bind path.
   docker compose up -d --no-build --no-deps --no-recreate --wait --wait-timeout 120 mongo qdrant
-  docker compose up -d --no-build --no-deps --wait --wait-timeout 120 web app
+  # A manual redeploy also reloads rotated provider keys, even with an unchanged image.
+  docker compose up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 web app
   docker compose up -d --no-build --no-deps --wait --wait-timeout 240 nginx
   sh scripts/compose-check.sh
   # The importer resumes incomplete work in the background. It never resets an existing library.
