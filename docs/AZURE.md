@@ -37,18 +37,20 @@ Set `SITE_HOST` to the full lowercase Azure DNS name without a protocol or port.
 
 ## 3. Connect GitHub to Azure
 
-In Azure Cloud Shell **Bash**, use a temporary session without persistent storage or use an authenticated Azure CLI with Git and jq on a trusted machine. Check that the selected subscription is the student account. Run these commands with your actual group and VM names.
+In Azure Cloud Shell **Bash**, use a temporary session without persistent storage or use an authenticated Azure CLI with Git and jq on a trusted machine. Check that the selected subscription is the student account. The Spain Central demo uses manual deallocation because the portal did not offer automatic shutdown. Run these commands with your actual group and VM names.
 
 ```bash
 az account show --query '{subscription:name,id:id}' -o table
 git clone --branch master --single-branch https://github.com/nourmedini1/planet_nostalgia.git
 cd planet_nostalgia
-bash scripts/azure/connect.sh planet-demo-rg planet-demo
+bash scripts/azure/connect.sh planet-demo-rg planet-demo --manual-shutdown
 ```
 
-The script sets and checks [automatic shutdown](https://learn.microsoft.com/en-us/azure/virtual-machines/auto-shutdown-vm) at **23:00 Paris time** using `Romance Standard Time`. It creates a dedicated user-assigned managed identity for GitHub federation, a [custom role](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles-cli) and a role assignment scoped to the named VM. The identity can read VM state, start, deallocate and invoke [Run Command](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command). Run Command executes privileged guest scripts. Anyone who can change trusted deployment code can potentially access the VM's data. Do not attach this identity to the VM itself.
+With `--manual-shutdown`, setup skips scheduling and leaves any existing schedule unchanged. After each session, use **VM → Overview → Stop** in Azure or **Stop and deallocate** in GitHub and confirm **Stopped (deallocated)**. Shutting down inside Linux can leave compute charges running. In supported regions, omit the flag to set and verify [automatic shutdown](https://learn.microsoft.com/en-us/azure/virtual-machines/auto-shutdown-vm) at **23:00 Paris time**.
 
-If a provider is unregistered, check `Microsoft.DevTestLab`, `Microsoft.ManagedIdentity` and `Microsoft.Compute` in the selected subscription. If Azure refuses a custom role, federation or role assignment, inspect the subscription permissions and policy with the administrator. Allow time for role propagation, then rerun the setup and verify the result. Avoid granting subscription-wide Contributor access. If the script stops before setting the schedule, configure **Operations → Auto-shutdown** manually and verify the time zone.
+Both modes create a dedicated user-assigned managed identity for GitHub federation, a [custom role](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles-cli) and a role assignment scoped to the named VM. The identity can read VM state, start, deallocate and invoke [Run Command](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command). Run Command executes privileged guest scripts. Anyone who can change trusted deployment code can potentially access the VM's data. Do not attach this identity to the VM itself.
+
+If a provider is unregistered, check `Microsoft.ManagedIdentity` and `Microsoft.Compute` in the selected subscription. Only scheduling requires `Microsoft.DevTestLab`. If Azure refuses a custom role, federation or role assignment, inspect the subscription permissions and policy with the administrator. Allow time for role propagation, then rerun the setup and verify the result. Avoid granting subscription-wide Contributor access.
 
 The script prints four identifiers after checking access. Enter them in **[GitHub Settings → Environments](https://github.com/nourmedini1/planet_nostalgia/settings/environments) → production → Environment secrets**. Add `AZURE_VM_ID` last.
 
@@ -85,7 +87,7 @@ sudo docker stats --no-stream
 df -h /var/lib/docker
 ```
 
-A failed rollout attempts to recover the last healthy release, then reports failure. First boot has no prior release. An interrupted Azure command or VM shutdown warrants checking the state and retrying. Keep your demo away from the nightly cutoff. An update can briefly interrupt the site or an active chat. Sessions, uploads, chat history and quiz checkpoints persist. The importer runs independently. Check its logs if the library is empty.
+A failed rollout attempts to recover the last healthy release, then reports failure. First boot has no prior release. An interrupted Azure command or VM shutdown warrants checking the state and retrying. An update can briefly interrupt the site or an active chat. Sessions, uploads, chat history and quiz checkpoints persist. The importer runs independently. Check its logs if the library is empty.
 
 For new provider keys edit the private VM settings and run **Start and deploy**. To rotate the shared password, run `sudo bash scripts/azure/setup-vm.sh rotate` in the VM checkout. Confirm the new credentials work. Keep both database images pinned. Increment `deploy/storage-version` for an incompatible data change. Automated releases refuse changed storage versions, database configurations and initialization scripts. Review migration and rollback separately and verify a fresh backup before any such maintenance. Application-only rollback cannot reverse a destructive migration.
 
@@ -108,6 +110,6 @@ bash scripts/azure/data.sh restore planet-restore "$HOME/planet-demo-2027-01-08.
 Use a compatible release with the original database versions. For an isolated local drill on that empty host, use the matching Git revision, copy `.env.example` to a private `.env` with a blank `SITE_HOST` and no provider keys, then start the [manual stack](DEPLOY.md). Check a sample sign-in, post, media file and saved conversation. Never restore an untrusted archive. After an interrupted restore use a fresh target and preserve the original backup.
 
 - **January 2** — Set up the VM, rehearse, back up and deallocate it.
-- **January 3–7** — Leave it deallocated between checks. [Azure stops compute billing in this state](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing). Storage and networking charges may continue. Verify **Stopped (deallocated)** after scheduling shutdown.
-- **Friday, January 8** — Start about 30 minutes early. Verify login, chat, upload and catalog. Back up again before the 23:00 cutoff, confirm restore and deallocate.
+- **January 3–7** — Leave it deallocated between checks. [Azure stops compute billing in this state](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing). Storage and networking charges may continue.
+- **Friday, January 8** — Start about 30 minutes early. Verify login, chat, upload and catalog. Back up and verify the restore before stopping the VM. For the Spain Central demo, manually deallocate at midnight after the presentation (00:00 Paris time on January 9) and confirm **Stopped (deallocated)**.
 - **Saturday, January 9** — Verify backup access before deletion. Remove the four environment secrets to disable Azure operations. Review resource group contents yourself. Delete only the dedicated demo group and confirm that the VM, public IP, network, managed disks, schedule and deployment identity are gone. Check for an unused custom role named `Planet demo deploy planet-demo-rg planet-demo` and remove it once its assignments are gone. Revoke demo provider keys. No workflow deletes Azure resources.

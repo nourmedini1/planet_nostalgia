@@ -80,7 +80,7 @@ esac
         self.assertEqual(result.returncode == 0, ok, result.stderr)
         return self.log.read_text()
 
-    def test_cloud_setup_limits_permissions_and_schedules_paris_shutdown(self):
+    def mock_cloud_setup(self):
         self.mock("az", r"""
 vm="$AZURE_VM_ID"
 scope=${vm%/providers/*}
@@ -89,13 +89,15 @@ case "$*" in
   "account show --query tenantId"*) echo tenant ;;
   "group show"*) echo "$scope" ;;
   "vm show -g"*) echo "$vm" ;;
-  "vm show --ids"*) echo francecentral ;;
+  "vm show --ids"*) echo "${REGION:-francecentral}" ;;
   "rest --method put"*)
     while [[ $1 != --body ]]; do shift; done
     echo "$2" > "$PN_HOME/schedule" ;;
   "rest --method get"*) cat "$PN_HOME/schedule" ;;
   "identity show"*principalId*) echo principal ;;
   "identity show"*clientId*) echo client ;;
+  "identity show"*) [[ -f $PN_HOME/identity ]] ;;
+  "identity create"*) touch "$PN_HOME/identity" ;;
   "identity "*) : ;;
   "role definition list --name Planet"*) : ;;
   "role definition create"*) echo "$5" > "$PN_HOME/role"; echo role-id ;;
@@ -108,6 +110,9 @@ case "$*" in
   *) exit 7 ;;
 esac
 """)
+
+    def test_cloud_setup_limits_permissions_and_schedules_paris_shutdown(self):
+        self.mock_cloud_setup()
         calls = self.invoke("connect.sh", "demo", "demo")
         self.assertIn("repo:nourmedini1@124443571/planet_nostalgia@1485930096:environment:production", calls)
         self.assertIn("--scope " + self.env["AZURE_VM_ID"], calls)
@@ -118,6 +123,19 @@ esac
         schedule = json.loads((self.work / "schedule").read_text())["properties"]
         self.assertEqual(schedule["dailyRecurrence"]["time"], "2300")
         self.assertEqual(schedule["timeZoneId"], "Romance Standard Time")
+
+    def test_manual_shutdown_skips_schedule_and_still_connects_github(self):
+        self.mock_cloud_setup()
+        calls = self.invoke("connect.sh", "demo", "demo", "--manual-shutdown", REGION="spaincentral")
+        self.assertNotIn("az rest", calls)
+        self.assertFalse((self.work / "schedule").exists())
+        self.assertIn("identity create -g demo -n planet-actions-demo -l spaincentral", calls)
+        self.assertIn("identity federated-credential create", calls)
+        self.assertIn("role assignment create --role role-id --assignee-object-id principal "
+                      "--assignee-principal-type ServicePrincipal --scope " + self.env["AZURE_VM_ID"], calls)
+
+    def test_invalid_shutdown_option_stops_before_azure(self):
+        self.assertEqual(self.invoke("connect.sh", "demo", "demo", "--manual", ok=False), "")
 
     def test_owner_branch_and_rerun_checks_precede_azure(self):
         for changed in [dict(GITHUB_ACTOR_ID="1"), dict(GITHUB_TRIGGERING_ACTOR="another-user"),

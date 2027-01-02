@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Run once as the subscription owner in Azure Cloud Shell (Bash) after creating the VM.
-# This script only configures the named VM's shutdown schedule, identity and access.
+# Configure VM access and, unless skipped, a nightly shutdown schedule.
 set -euo pipefail
 umask 077
-[[ $# = 2 ]] || { echo "Usage: $0 RESOURCE_GROUP VM_NAME" >&2; exit 2; }
+if [[ $# != 2 && ! ( $# = 3 && $3 = --manual-shutdown ) ]]; then
+  echo "Usage: $0 RESOURCE_GROUP VM_NAME [--manual-shutdown]" >&2
+  exit 2
+fi
 group=$1
 machine=$2
 [[ $group =~ ^[a-zA-Z0-9._-]+$ && $machine =~ ^[a-zA-Z0-9-]+$ ]] || exit 2
@@ -17,16 +20,20 @@ identity="planet-actions-$machine"
 role="Planet demo deploy $group $machine"
 subject='repo:nourmedini1@124443571/planet_nostalgia@1485930096:environment:production'
 echo "Configuring $machine in $group ($region)."
-# The Windows time zone ID covers Paris and observes daylight saving.
-schedule="https://management.azure.com$scope/providers/Microsoft.DevTestLab/schedules/shutdown-computevm-$machine?api-version=2018-09-15"
-az rest --method put --uri "$schedule" --body "$(jq -cn --arg vm "$vm" --arg region "$region" '
-  {location:$region,properties:{status:"Enabled",taskType:"ComputeVmShutdownTask",
-  dailyRecurrence:{time:"2300"},timeZoneId:"Romance Standard Time",targetResourceId:$vm,
-  notificationSettings:{status:"Disabled",timeInMinutes:30}}}')" -o none
-az rest --method get --uri "$schedule" | jq -e --arg vm "$vm" '
-  .properties | .status=="Enabled" and .dailyRecurrence.time=="2300" and
-  .timeZoneId=="Romance Standard Time" and .targetResourceId==$vm' >/dev/null
-echo 'Verified 23:00 Paris auto-shutdown.'
+if [[ ${3:-} = --manual-shutdown ]]; then
+  echo 'Skipping schedule setup. Stop and deallocate the VM after each use.' >&2
+else
+  # The Windows time zone ID covers Paris and observes daylight saving.
+  schedule="https://management.azure.com$scope/providers/Microsoft.DevTestLab/schedules/shutdown-computevm-$machine?api-version=2018-09-15"
+  az rest --method put --uri "$schedule" --body "$(jq -cn --arg vm "$vm" --arg region "$region" '
+    {location:$region,properties:{status:"Enabled",taskType:"ComputeVmShutdownTask",
+    dailyRecurrence:{time:"2300"},timeZoneId:"Romance Standard Time",targetResourceId:$vm,
+    notificationSettings:{status:"Disabled",timeInMinutes:30}}}')" -o none
+  az rest --method get --uri "$schedule" | jq -e --arg vm "$vm" '
+    .properties | .status=="Enabled" and .dailyRecurrence.time=="2300" and
+    .timeZoneId=="Romance Standard Time" and .targetResourceId==$vm' >/dev/null
+  echo 'Verified 23:00 Paris auto-shutdown.'
+fi
 
 # Dedicated federation only. Do not attach this identity to the VM or containers.
 if ! az identity show -g "$group" -n "$identity" -o none 2>/dev/null; then
