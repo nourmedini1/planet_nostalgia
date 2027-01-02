@@ -38,3 +38,8 @@ next-env.d.ts
 reports/
 /backend/
 /frontend/
+
+# Private deployment files and encrypted backups
+*.gpg
+*.gpg.*
+*.htpasswd
