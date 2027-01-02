@@ -99,7 +99,21 @@ const clarifications = {
   ar: "ما الذي تتذكره أيضًا عن الشخصية الرئيسية؟",
 }
 export type Reply = { text: string; cards: Row[]; sources: Row[]; telemetry: Row; clarification?: boolean }
-export async function guide(
+// Each live turn can launch a native process. Bound the total on a single VM.
+let running = 0
+export async function guide(...args: Parameters<typeof runGuide>): Promise<Reply> {
+  const max = Number(process.env.MAX_CONCURRENT_CHATS || 2)
+  if (!Number.isSafeInteger(max) || running >= max)
+    fail(503, "Nostalgia is busy. Please try again in a moment.")
+  running++
+  try {
+    return await runGuide(...args)
+  } finally {
+    running--
+  }
+}
+
+async function runGuide(
   text: string,
   ctx: ToolContext,
   controller: AbortController,
@@ -242,6 +256,8 @@ export async function guide(
       prompt: JSON.stringify(input),
       options: {
         model: model(),
+        // The container ships the native executable alongside the server bundle.
+        pathToClaudeCodeExecutable: process.env.CLAUDE_EXECUTABLE,
         effort: "low",
         maxTurns: limit() + 2,
         includePartialMessages: true,

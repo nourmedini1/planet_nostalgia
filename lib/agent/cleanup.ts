@@ -1,3 +1,4 @@
+import { qdrant } from "../qdrant"
 import { db } from "../db"
 import { handles, locked } from "./locks"
 
@@ -17,12 +18,11 @@ export async function deleteUserMemory(userId: string) {
   const memory = store.collection("episodic_memory")
   const owner = { "payload.user_id": userId }
   if (await memory.findOne(owner)) {
-    const base = (process.env.QDRANT_URL || "http://127.0.0.1:6333") + "/collections"
-    const list = await fetch(base, { signal: AbortSignal.timeout(4000) })
+    const list = await qdrant("/collections", { signal: AbortSignal.timeout(4000) })
     if (!list.ok) throw Error("Memory storage unavailable")
     for (const { name } of (await list.json()).result.collections) {
       if (!name.startsWith((process.env.VECTOR_PREFIX || "pn_") + "episodic_memory_")) continue
-      const res = await fetch(base + "/" + encodeURIComponent(name) + "/points/delete?wait=true", {
+      const res = await qdrant("/collections/" + encodeURIComponent(name) + "/points/delete?wait=true", {
         method: "POST",
         headers: { "content-type": "application/json" },
         signal: AbortSignal.timeout(5000),

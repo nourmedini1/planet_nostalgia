@@ -93,7 +93,7 @@ async function match(values: z.infer<typeof answers>, signal: AbortSignal) {
     " and a splash of " +
     values.color +
     " for an episode of your own."
-  if (process.env.AGENT_MODE === "live" && process.env.ANTHROPIC_API_KEY) {
+  if (process.env.AGENT_MODE !== "catalog" && process.env.ANTHROPIC_API_KEY) {
     try {
       const result = selection.parse(
         await askJSON(

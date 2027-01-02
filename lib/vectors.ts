@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { setTimeout as wait } from "node:timers/promises"
 import { v5 } from "uuid"
+import { qdrant } from "./qdrant"
 import { db } from "./db"
 import { catalogImage } from "./claude"
 import { fail } from "./http"
@@ -63,16 +64,12 @@ export async function vectorRequest(
   signal?: AbortSignal,
   method = body ? "POST" : "GET",
 ) {
-  const res = await fetch(
-    (process.env.QDRANT_URL || "http://127.0.0.1:6333") + "/collections/" + encodeURIComponent(name) + path,
-    {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: deadline(6000, signal),
-      cache: "no-store",
-    },
-  )
+  const res = await qdrant("/collections/" + encodeURIComponent(name) + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: deadline(6000, signal),
+  })
   if (res.status === 404 || (method === "PUT" && res.status === 409)) return null
   if (!res.ok) fail(503, "Vector storage unavailable.")
   return (await res.json()).result

@@ -19,6 +19,7 @@
   "include": [
     "next-env.d.ts",
     "app/**/*",
+    "proxy.ts",
     "components/**/*",
     "lib/**/*",
     "scripts/**/*.ts",

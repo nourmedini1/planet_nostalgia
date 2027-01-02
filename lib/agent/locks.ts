@@ -1,4 +1,4 @@
-// The demo has one Node server. Serialize just the short state changes per chat,
+// One Next.js process owns chat. Serialize just the short state changes per chat,
 // never the model request, so another message or Stop can interrupt immediately.
 type Handles = {
   queues: Map<string, Promise<void>>

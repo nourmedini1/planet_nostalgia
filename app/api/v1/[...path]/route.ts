@@ -5,6 +5,7 @@ import { preferenceRoutes } from "@/lib/preferences"
 import { socialRoutes } from "@/lib/social"
 import { authRoutes } from "@/lib/auth"
 import { ZodError } from "zod"
+import { qdrant } from "@/lib/qdrant"
 import { db } from "@/lib/db"
 import { json, HttpError, fail } from "@/lib/http"
 
@@ -13,22 +14,36 @@ async function handle(req: Request, { params }: { params: Promise<{ path: string
   try {
     const { path } = await params
     const origin = req.headers.get("origin")
+    const expected = process.env.PUBLIC_ORIGIN
     if (
       req.method !== "GET" &&
-      origin &&
-      (origin === "null" || new URL(origin).host !== req.headers.get("host"))
+      (req.headers.get("sec-fetch-site") === "cross-site" ||
+        (origin &&
+          (expected
+            ? origin !== expected
+            : !URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))))
     ) {
       fail(403, "Cross-site requests are not allowed.")
     }
     if (path.join("/") === "health" && req.method === "GET") {
       await (await db()).command({ ping: 1 })
-      const vectors = await fetch((process.env.QDRANT_URL || "http://127.0.0.1:6333") + "/readyz", {
+      const vectors = await qdrant("/collections", {
         signal: AbortSignal.timeout(2500),
       })
-        .then((r) => r.ok)
+        .then(async (r) => {
+          await r.body?.cancel()
+          return r.ok
+        })
         .catch(() => false)
       return json({ ok: true, semantic_ready: vectors, agent_mode: process.env.AGENT_MODE || "catalog" })
     }
+    // Only the primary owns in-memory abort handles, recovery and quiz locks.
+    if (
+      process.env.PN_ROLE === "web" &&
+      (["conversations", "quizzes", "runs"].includes(path[0]) ||
+        (path.join("/") === "auth/me" && req.method === "DELETE"))
+    )
+      fail(503, "Please retry this request.")
     const auth = await authRoutes(req, path)
     if (auth) return auth
     const social = await socialRoutes(req, path)
