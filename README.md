@@ -2,7 +2,26 @@
 
 A school project for rediscovering animated series, sharing fan art and talking about shows. One Next.js app serves the website, account and community APIs, and the English, French and Arabic cartoon guide.
 
-## Start locally
+## Start the entire platform with Docker
+
+Use Git and Docker Engine with the Compose plugin. On a fresh clone, create the private settings file once.
+
+```bash
+git clone --branch feature/nextjs-backend --single-branch https://github.com/nourmedini1/planet_nostalgia.git
+cd planet_nostalgia
+install -m 600 .env.example .env
+```
+
+Edit `.env` and add the provider keys. For a VM, set `SITE_HOST` to its public IPv4 or DNS name, and allow inbound TCP 80 and 443. This enables automatic HTTPS and acceptance of the Let’s Encrypt subscriber agreement. Leave it blank for a private [localhost](http://localhost) demo. Compose generates database credentials automatically.
+
+```bash
+docker compose up -d
+docker compose ps -a
+```
+
+Nginx balances the Next.js website and ordinary APIs across two instances. MongoDB, Qdrant and uploaded media stay on private volumes. The catalog loads in the background. Chat opens at `/agent`. Once services are healthy, run `sh scripts/compose-check.sh`. See [the deployment guide](docs/DEPLOY.md) for keys, costs, HTTPS, backup, security limits and updates.
+
+## Develop locally with npm
 
 Use Node.js 22.18 or later, npm and Docker Compose. On a fresh clone, create your private configuration once.
 
@@ -21,10 +40,10 @@ For the full demo, set `AGENT_MODE=live` and fill in the four keys in the same f
 | `TMDB_READ_TOKEN` | Catalog metadata, translations and regional JustWatch listings |
 | `SERPER_API_KEY` | Search for obscure scenes and possible titles |
 
-The template starts in `catalog` mode. You can browse, sign in, post and use TVmaze without AI keys. Choose an accessible model with `ANTHROPIC_MODEL`. Set `ROUTING_BACKEND=claude` to skip Jev. Live requests may incur charges. Keep provider credentials out of public environment variables.
+The template uses `auto` mode. Compose enables Claude when you supply the Anthropic key. You can browse, sign in, post and use TVmaze without AI keys. Choose an accessible model with `ANTHROPIC_MODEL`. Set `ROUTING_BACKEND=claude` to skip Jev. Live requests may incur charges. Keep provider credentials out of public environment variables.
 
 ```bash
-docker compose up -d
+docker compose -f compose.dev.yaml up -d
 npm install
 npm run dev
 ```
@@ -51,11 +70,11 @@ npm run catalog -- reindex --images
 
 - `app/` and `components/` contain the team’s pages and browser controls. `app/api/v1/[...path]/route.ts` dispatches same-origin requests in the Node.js runtime.
 - [Account screens](docs/ACCOUNTS.md) explains signup, profile settings and the demo Artist Pass.
-- [The community API](docs/SOCIAL.md) covers authentication, profiles, discussions, uploads, artists, watchlists and personalization. Uploaded images are re-encoded. Images and videos live in the ignored `.uploads/` directory. Back up that folder alongside MongoDB.
+- [The community API](docs/SOCIAL.md) covers authentication, profiles, discussions, uploads, artists, watchlists and personalization. Uploaded images are re-encoded. Images and videos live in the `uploads` volume with Compose or the ignored `.uploads/` directory in npm development. Back up that folder alongside MongoDB.
 - [Catalog and search](docs/CATALOG.md) explains filters, direct provider searches, repeatable imports and rebuilding both Qdrant indexes.
 - [Chat and quizzes](docs/CHAT.md) includes browser examples for messages, event replay, cancellation and scoring. The [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript) runs locally with 17 [custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools) and no built-in shell or filesystem tools. The server launches the SDK's local executable and needs a writable temporary directory.
 - [Validation](docs/VALIDATION.md) separates automated checks and live results. [Source credits](docs/SOURCES.md) cover provider terms, data sharing and availability links.
 
-This is a local, noncommercial demo. Run one Next.js server per database. Conversation locks and cancellation handles live in that process. After a restart, the first chat request marks unfinished runs interrupted and pauses active activities. MongoDB retains history, quizzes and checkpoints. The app does not require an additional API server or AI container.
+This is a noncommercial school demo. Keep one chat owner per database. Nginx routes all conversations, quiz state changes and cancellations to that process. After a restart, the first chat request marks unfinished runs interrupted and pauses active activities. MongoDB retains history, quizzes and checkpoints. The app does not require an additional API server or AI container.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Availability data from JustWatch via TMDB. TVmaze data is provided under CC BY-SA.

@@ -4,7 +4,11 @@
 
 ## Populate the library
 
-Run these commands from the project root after installing dependencies, configuring MongoDB in `.env` and starting Docker Compose. The command-line tools read the same root `.env` as the app.
+The [complete Docker stack](DEPLOY.md) runs its importer automatically. Run `docker compose run --rm --no-deps catalog catalog.cjs import tvmaze 7323` for one additional verified provider ID. In the commands below, Docker users can replace `npm run catalog --` with `docker compose run --rm --no-deps catalog catalog.cjs`.
+
+### Local npm development
+
+Run these commands from the project root after installing dependencies, configuring MongoDB in `.env` and starting the databases with `docker compose -f compose.dev.yaml up -d`. The command-line tools read the same root `.env` as the app.
 
 ```bash
 npm run catalog -- seed --limit 5

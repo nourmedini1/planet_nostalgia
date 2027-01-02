@@ -1,5 +1,18 @@
 # Validation notes
 
+## Docker deployment on 2 January 2027
+
+On Linux x86-64, a fresh clone built the production image and started with `docker compose up -d`. All five persistent services became healthy. Setup and the importer exited successfully. The [deployment check](../scripts/compose-check.sh) passed. The 36 automated tests, lint, type checking and both Compose configuration checks passed. The production dependency audit reported zero known issues at the time of the check.
+
+- A two-title TVmaze import succeeded and skipped both titles on the next boot. Sessions, uploads, MongoDB data and a Qdrant collection survived recreation. Anonymous database reads failed and the app had only the expected MongoDB role.
+- Chrome exercised registration, a profile, a WebP upload, a post, chat streaming and reload. Nginx used both Next.js instances. Stopping either instance separately left ordinary browsing available. During primary downtime, chat was unavailable until the primary returned.
+- A local Pebble test certificate authority exercised HTTP validation and TLS for a test hostname and an IP address. Checks covered HTTP redirects, secure cookies, security headers, origin and host rejection, request size limits, login and chat throttling, and a blocked request for `.env`.
+- A dummy key rotation enabled live mode without disclosing the key in service configuration or container inspection output. The bundled Claude executable started and contacted a mock endpoint. No paid provider request was needed for these deployment tests.
+
+Azure ingress, public certificate issuance, long-term renewal, disaster recovery and capacity under production load remain unverified. These checks used a separate stack and disposable volumes. See the [deployment guide](DEPLOY.md) for the public launch checks.
+
+## Local development environment
+
 Local checks on 1 January 2027 with MongoDB 8, Qdrant 1.20 and one Next.js server. The local environment used Node.js 20.19.2. For a fresh installation use Node 22.18+ to satisfy newer transitive package engine requirements.
 
 ## Automated checks
