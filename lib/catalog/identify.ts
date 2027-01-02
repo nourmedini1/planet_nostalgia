@@ -36,10 +36,10 @@ const planPrompt = `Identify the animated series from a memory. Return this JSON
 {"title_queries":["possible original title"],"web_query":"6-12 keywords","precision_query":"two unusual quoted details and animated series","needs_more_clues":false,"follow_up":"","scene_clues":["a specific event"],"retrieval_terms":["short phrase"],"season_numbers":[1]}.
 Suggest up to 3 plausible titles to verify against real listings. Consider relevant titles from web leads, retaining strong initial hypotheses. For a premise, use empty scene_clues. For a specific event, preserve the event and translate 5-10 distinctive search terms into English for episode lookup. Include explicitly remembered seasons only.
 For precision_query use the words cartoon episode plus exactly three separately quoted single nouns taken from the memory in English. Choose the initial problem, the final location or outcome and one important object, in that order. Omit guessed titles and extra words.
-Distinctive occupations, relationships, goals and combinations of clues can establish a premise. Common actions or colors alone are insufficient. For vague or conflicting memories set needs_more_clues, ask one short focused question in the user's language and leave title_queries empty. Never use a noisy search result as proof.`
+Distinctive occupations, relationships, goals and combinations of clues can establish a premise. Common actions or colors alone are insufficient. For vague or conflicting memories set needs_more_clues, ask a short question about just ONE missing trait in the user's language and leave title_queries empty. Choose a concrete detail that separates likely shows (the setting, the animal species, or the decade). Avoid lists of questions and details already provided. Never use a noisy search result as proof.`
 const rankPrompt = `Compare these candidate cartoons and their supplied evidence to the memory. Return JSON in this exact shape:
 {"matches":[{"candidate_id":"...","evidence_id":"...","evidence_quote":"...","supporting_clues":["..."],"conflicting_clues":[],"fit":"strong","central_clue_support":"distinctive","scene_support":"supported"}],"follow_up":""}.
-At most three ranked distinct shows. Only include meaningful, distinctive matches, or return an empty array. Duplicate listings do not establish a remake. Select one source per likely series. Copy a verbatim substring of 8+ characters from the text of a single cited evidence item. For scenes, cite a matching episode. A similar premise, genre, color or generic setting is not proof of a scene. Mark scene_support supported, partial, unverified or not_applicable. A conflict or incomplete scene makes fit possible, never strong. Do not ignore contradictions. Unknown details are not contradictions. For uncertainty ask one short targeted question in the user's language without guessing a title, prefacing it with a report, or mentioning evidence. Explain supporting and conflicting clues in that language.`
+At most three ranked distinct shows. Only include meaningful, distinctive matches, or return an empty array. Duplicate listings do not establish a remake. Select one source per likely series. Copy a verbatim substring of 8+ characters from the text of a single cited evidence item. For scenes, cite a matching episode. A similar premise, genre, color or generic setting is not proof of a scene. Mark scene_support supported, partial, unverified or not_applicable. A conflict or incomplete scene makes fit possible, never strong. Do not ignore contradictions. Unknown details are not contradictions. A distinctive combination of confirmed setting, relationship and behavior can establish a premise even when the synopsis omits a visual detail such as color. Never weaken the evidence requirement for a specific scene. For uncertainty ask one short targeted question in the user's language without guessing a title, prefacing it with a report, or mentioning evidence. Explain supporting and conflicting clues in that language.`
 
 function anchors(text: string, terms: string[]) {
   const words = new Set(normalize(text).split(" "))
@@ -87,7 +87,7 @@ export function verifyMatches(raw: unknown, candidates: Map<string, Row>, plan: 
       !evidence ||
       m.central_clue_support !== "distinctive" ||
       m.evidence_quote.trim().length < 8 ||
-      !evidence.text.includes(m.evidence_quote)
+      !evidence.text?.includes(m.evidence_quote)
     )
       continue
     if (plan.scene_clues.length && (m.scene_support !== "supported" || evidence.kind !== "episode")) {
@@ -117,10 +117,14 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
     follow_up: follow_up || fallback,
   })
   if (!query.trim()) return clarify()
-  const local = await searchCatalog(query, clues.filters, 3, 0, signal, clues)
-  if (!process.env.ANTHROPIC_API_KEY) return local.needs_clarification ? clarify() : local
-
-  let plan = planSchema.parse(await askJSON(planPrompt, { clues, language }, signal, undefined, planSchema))
+  const [local, rawPlan] = await Promise.all([
+    searchCatalog(query, clues.filters, 3, 0, signal, clues),
+    process.env.ANTHROPIC_API_KEY
+      ? askJSON(planPrompt, { clues, language }, signal, undefined, planSchema)
+      : null,
+  ])
+  if (!rawPlan) return local.needs_clarification ? clarify() : local
+  let plan = planSchema.parse(rawPlan)
   if (plan.needs_more_clues) return clarify(plan.follow_up)
   let follow_up = plan.follow_up
   const scene = plan.scene_clues.length > 0
@@ -263,7 +267,24 @@ export async function identifyShow(clues: Row, ctx: ToolContext) {
         undefined,
         ranking,
       )
-      const verified = verifyMatches(raw, candidates, plan)
+      let verified = verifyMatches(raw, candidates, plan)
+      // A useful match may be rejected because the model paraphrased the quote.
+      // Require a new exact citation against the same evidence, never relax the check.
+      if (
+        !attempt &&
+        !verified.matches.length &&
+        raw.matches?.some((m: Row) => m.fit === "strong" && m.central_clue_support === "distinctive")
+      ) {
+        const corrected = await askJSON(
+          rankPrompt +
+            " The earlier citation did not verify. Pick a short exact, contiguous quote from the supplied item or leave matches empty.",
+          { clues, language, scene_clues: plan.scene_clues, candidates: evidence },
+          signal,
+          undefined,
+          ranking,
+        )
+        verified = verifyMatches(corrected, candidates, plan)
+      }
       matches = verified.matches
       follow_up = verified.follow_up || follow_up
     }

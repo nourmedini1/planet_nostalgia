@@ -173,20 +173,65 @@ export async function searchCatalog(
   }
 }
 
-export async function recommend(show: Row, signal?: AbortSignal) {
-  const text = Object.values(show.descriptions ?? {})
+// Judge similarity using show metadata, not accidental overlaps in a long cast list.
+// Weight rare shared genres more than tags such as Animation. Keep this useful even
+// when only part of the catalog has been embedded.
+function terms(text: string) {
+  return new Set(
+    normalize(text)
+      .split(" ")
+      .filter((w) => w.length > 3)
+      .map((w) => w.replace(/ies$/, "y").replace(/s$/, "")),
+  )
+}
+export function relatedShows(seed: Row, catalog: Row[], themes: string[], semantic: Map<string, number>) {
+  const summary = (s: Row) => String(s.descriptions?.en || Object.values(s.descriptions ?? {})[0] || "")
+  const wanted = terms(themes.join(" "))
+  const seedWords = terms(summary(seed))
+  const genres = new Set<string>((seed.genres ?? []).map(normalize))
+  const rows = catalog.map((show) => ({
+    show,
+    words: terms(summary(show)),
+    genres: (show.genres ?? []) as string[],
+  }))
+  const counts = new Map<string, number>()
+  for (const row of rows)
+    for (const tag of row.genres) counts.set(normalize(tag), (counts.get(normalize(tag)) || 0) + 1)
+  return rows
+    .filter(({ show }) => show.id !== seed.id && normalize(show.title) !== normalize(seed.title))
+    .map(({ show, words, genres: tags }) => {
+      const common = tags.filter((tag) => genres.has(normalize(tag)))
+      const genreScore = common.reduce(
+        (total, tag) => total + Math.log(1 + rows.length / (counts.get(normalize(tag)) || 1)),
+        0,
+      )
+      const vocabulary = terms(tags.join(" ") + " " + summary(show))
+      const matched = [...wanted].filter((word) => vocabulary.has(word))
+      const shared = [...seedWords].filter((word) => words.has(word))
+      const similarity = shared.length / Math.sqrt(Math.max(1, words.size * seedWords.size))
+      const dense = semantic.get(show.id) || 0
+      const reasons = []
+      if (matched.length) reasons.push("Requested themes: " + matched.join(", "))
+      if (common.length) reasons.push("Shared genres: " + common.join(", "))
+      if (dense > 0.45 || similarity > 0.1) reasons.push("Related plot")
+      const score = genreScore + 5 * similarity + 5 * dense + 8 * matched.length
+      return { show, score, reasons }
+    })
+    .filter((r) => r.reasons.length)
+    .sort((a, b) => b.score - a.score)
+}
+
+export async function recommend(show: Row, signal?: AbortSignal, themes: string[] = [], limit = 5) {
+  const query = [themes.join(" "), show.descriptions?.en || Object.values(show.descriptions ?? {})[0]]
     .join(" ")
     .slice(0, 2000)
-  const rows = await searchCatalog(text, {}, 100, 0, signal, {})
-  const results = rows.results
-    .filter((item) => item.show.id !== show.id)
-    .map((item) => {
-      const common = (show.genres ?? []).filter((g: string) => item.show.genres?.includes(g))
-      const reasons = [...item.supporting_clues]
-      if (common.length) reasons.unshift("Shared genres: " + common.join(", "))
-      return { ...item, score: item.score + Math.min(0.18, common.length * 0.06), reasons }
-    })
-    .filter((item) => item.reasons.length)
-    .sort((a, b) => b.score - a.score)
-  return { results: results.slice(0, 5) }
+  const [catalog, hits] = await Promise.all([
+    (await db()).collection("shows").find({}, { projection }).toArray(),
+    semanticSearch(query, 60, signal).catch(() => []),
+  ])
+  signal?.throwIfAborted()
+  const scores = new Map(hits.map((hit) => [hit.show_id, hit.score] as const))
+  const ranked = relatedShows(show, catalog, themes, scores)
+  const targeted = ranked.filter((r) => r.reasons.some((reason) => reason.startsWith("Requested themes:")))
+  return { results: (targeted.length >= 2 ? targeted : ranked).slice(0, limit) }
 }

@@ -12,7 +12,7 @@ import {
   importShow,
   projection,
 } from "./records"
-import { recommend, searchCatalog } from "./search"
+import { normalize, recommend, searchCatalog } from "./search"
 import { identifyShow } from "./identify"
 
 export { getShow, characters, episodes, importShow, availability, searchCatalog, identifyShow }
@@ -90,17 +90,39 @@ export const catalogTools = {
     getShow(a.show_id),
   ),
   show_characters: operation(
-    "Find characters, available character portraits, and separate voice credits.",
-    show,
+    "Find characters and voice credits. Specify name for a particular character or portrait, or omit to list cast.",
+    show.extend({ name: z.string().trim().min(1).max(150).optional() }),
     async (a) => {
-      await getShow(a.show_id)
-      return { characters: await characters(a.show_id) }
+      const series = await getShow(a.show_id)
+      const cast = await characters(a.show_id)
+      const query = normalize(a.name)
+      const selected = query
+        ? cast.filter((c) => [c.name, ...(c.aliases || [])].some((n) => normalize(n).includes(query)))
+        : cast
+      return { show: series, characters: selected }
     },
   ),
   show_episodes: operation(
-    "Get an identified show's episodes. Specify a season to retrieve it on demand.",
-    show.extend({ season: season.optional() }),
-    async (a, c) => ({ episodes: await episodes(a.show_id, a.season, c.signal) }),
+    "Get episodes. Filter by season and episode number or by words in the episode title or synopsis.",
+    show.extend({
+      season: season.optional(),
+      number: z.number().int().min(0).optional(),
+      query: z.string().trim().max(250).optional(),
+    }),
+    async (a, c) => {
+      const items = await episodes(a.show_id, a.season, c.signal)
+      const words = normalize(a.query).split(" ").filter(Boolean)
+      const selected = items.filter((ep) => a.number === undefined || a.number === ep.number)
+      if (!words.length) return { episodes: selected }
+      const ranked = selected
+        .map((ep) => {
+          const description = normalize(ep.title + " " + ep.description)
+          return { ep, score: words.filter((word) => description.includes(word)).length }
+        })
+        .filter((r) => r.score)
+        .sort((a, b) => b.score - a.score)
+      return { episodes: ranked.slice(0, 12).map((r) => r.ep) }
+    },
   ),
   identify_show: operation(
     "Identify a cartoon from remembered clues or a scene. Checks live providers and episodes. Ask the follow_up if uncertain.",
@@ -127,8 +149,10 @@ export const catalogTools = {
     show.extend({ country }),
     (a, c) => availability(a.show_id, a.country, c.signal),
   ),
-  recommend_shows: operation("Find related series with reasons.", show, async (a, c) =>
-    recommend(await getShow(a.show_id), c.signal),
+  recommend_shows: operation(
+    "Find related shows. Include specific themes requested, as short English keywords such as mystery, detective or fantasy. Prioritize these over generic similarities.",
+    show.extend({ themes: z.array(z.string().trim().max(60)).max(6).optional() }),
+    async (a, c) => recommend(await getShow(a.show_id), c.signal, a.themes, 12),
   ),
 }
 
