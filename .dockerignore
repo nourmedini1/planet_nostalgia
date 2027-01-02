@@ -1,0 +1,22 @@
+# Allow only the build inputs. Never send local secrets, uploads or .next to Docker.
+**
+!package.json
+!package-lock.json
+!next.config.mjs
+!proxy.ts
+!tsconfig.json
+!app/
+!app/**
+!lib/
+!lib/**
+!components/
+!components/**
+!public/
+!public/**
+!scripts/catalog.ts
+!deploy/runtime.cjs
+**/.env*
+**/*.pem
+**/*.key
+**/credentials.json
+**/node_modules

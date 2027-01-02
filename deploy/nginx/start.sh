@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /etc/planet
+if [ -z "$SITE_HOST" ]; then
+  if [ "$BIND_ADDRESS" != 127.0.0.1 ]; then
+    echo "Set SITE_HOST to a DNS name or public IPv4 address before exposing the site." >&2
+    exit 1
+  fi
+  cp local.conf /tmp/site.conf
+else
+  # Only substitute the validated hostname. Keep all Nginx request variables intact.
+  case "$SITE_HOST" in
+    *[!a-z0-9.-]*|.*|*..*|*.) echo "Invalid SITE_HOST. Use a lowercase hostname without a port." >&2; exit 1 ;;
+  esac
+  profile=''
+  if echo "$SITE_HOST" | grep -Eq '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'; then
+    profile='profile shortlived require;'
+  elif ! echo "$SITE_HOST" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'; then
+    echo "SITE_HOST must be a DNS name or public IPv4 address." >&2
+    exit 1
+  fi
+  export profile
+  envsubst '$SITE_HOST $profile' < https.conf > /tmp/site.conf
+fi
+exec nginx -c /etc/planet/nginx.conf -g 'daemon off;'
