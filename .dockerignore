@@ -14,7 +14,15 @@
 !public/
 !public/**
 !scripts/catalog.ts
+!compose.yaml
+!compose.azure.yaml
+!scripts/compose-check.sh
 !deploy/runtime.cjs
+!deploy/init.cjs
+!deploy/mongo-init.js
+!deploy/serve-qdrant.sh
+!deploy/nginx/*.conf
+!deploy/nginx/start.sh
 **/.env*
 **/*.pem
 **/*.key

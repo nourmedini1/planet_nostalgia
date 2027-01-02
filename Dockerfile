@@ -14,7 +14,8 @@ COPY components/ components/
 COPY lib/ lib/
 COPY public/ public/
 COPY scripts/catalog.ts scripts/
-ENV PN_STANDALONE=1
+ARG REVISION
+ENV PN_STANDALONE=1 NEXT_DEPLOYMENT_ID=$REVISION
 RUN --mount=type=tmpfs,target=/app/.next \
     npm run build && \
     cp -a .next/standalone /output && cp -a .next/static /output/.next/ && \
@@ -23,11 +24,18 @@ RUN --mount=type=tmpfs,target=/app/.next \
     test ! -f /output/.env
 
 FROM base AS server
+ARG REVISION
+LABEL org.opencontainers.image.source="https://github.com/nourmedini1/planet_nostalgia" \
+      org.opencontainers.image.revision=$REVISION
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 HOME=/tmp
 COPY --from=build /output/ ./
 COPY --from=dependencies /native/ ./node_modules/@anthropic-ai/
 COPY public/ public/
 COPY deploy/runtime.cjs ./
+# Keep each image paired with exactly the runtime configuration tested in CI.
+COPY compose.yaml compose.azure.yaml /release/
+COPY deploy/ /release/deploy/
+COPY scripts/compose-check.sh /release/scripts/
 USER node
 ENTRYPOINT ["node", "--require", "./runtime.cjs"]
 CMD ["server.js"]

@@ -1,0 +1,12 @@
+# The release host supplies a pre-pulled, immutable image and the private login file.
+services:
+  app:
+    build: !reset null
+  nginx:
+    environment:
+      DEMO_AUTH: required
+    secrets: [demo_auth]
+
+secrets:
+  demo_auth:
+    file: ${DEMO_AUTH_FILE:?Missing the VM demo login file}

@@ -31,7 +31,7 @@ x-app-env: &app-env
 
 x-server: &server
   <<: *hardening
-  image: ${COMPOSE_PROJECT_NAME}-server:local
+  image: ${PN_IMAGE:-${COMPOSE_PROJECT_NAME}-server:local}
   pull_policy: never
   user: "1000:1000"
   init: true
@@ -198,7 +198,9 @@ services:
         - >-
           wget -qO- http://127.0.0.1:8081/ready >/dev/null &&
           { test -z "$$SITE_HOST" ||
-          wget -qO- --no-check-certificate --header "Host: $$SITE_HOST" https://127.0.0.1/api/v1/health >/dev/null; }
+          if test "$${DEMO_AUTH:-}" = required; then
+          wget -SO- --no-check-certificate --header "Host: $$SITE_HOST" https://127.0.0.1/ 2>&1 | grep -q '401 Unauthorized';
+          else wget -qO- --no-check-certificate --header "Host: $$SITE_HOST" https://127.0.0.1/api/v1/health >/dev/null; fi; }
       interval: 15s
       start_interval: 2s
       start_period: 120s
