@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx scripts/test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "catalog": "tsx scripts/catalog.ts",
     "evaluate": "tsx scripts/evaluate.ts"
   },
