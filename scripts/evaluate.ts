@@ -71,6 +71,15 @@ async function evaluateScene(item: (typeof scenes)[number]) {
       Object.entries(item.ids || {}).some(([k, id]) => id && c.external_ids?.[k] === id),
   )
   const question = /[?؟]/.test(msg?.content || "")
+  const options = msg?.options ?? []
+  const episode = msg?.sources?.find((s: { url: string }) => /\/episodes?\//.test(s.url))?.url
+  const suitable = expected
+    ? cards.length === 1 && !!matched?.images?.some((i: any) => i.kind === "poster") && !!episode
+    : question &&
+      cards.length === 0 &&
+      options.length >= 2 &&
+      options.length <= 5 &&
+      new Set(options).size === options.length
   const internal =
     /\b(?:database|imported|importing|local catalog|seed catalog|base de données)\b|قاعدة البيانات/i.test(
       msg?.content || "",
@@ -78,11 +87,9 @@ async function evaluateScene(item: (typeof scenes)[number]) {
   return {
     id: item.id,
     status: history.latest_run?.status,
-    passed:
-      history.latest_run?.status === "completed" &&
-      !!msg &&
-      !internal &&
-      (expected ? !!matched?.images?.some((i: any) => i.kind === "poster") : question && cards.length === 0),
+    passed: history.latest_run?.status === "completed" && !!msg && !internal && suitable,
+    episode,
+    options,
     titles: cards.map((c: any) => c.title),
     poster: !!matched?.images?.find((i: any) => i.kind === "poster"),
     question,

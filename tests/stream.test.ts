@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { recoverStream, safeURL, showPrompt } from "../app/agent/stream"
+import { recoverStream, safeURL, showPrompt, visibleTurns } from "../app/agent/stream"
 import { resolveLibrarySlug } from "../app/library/[slug]/resolve"
 
 test("stream recovery looks up only the accepted run and never sends a message twice", async () => {
@@ -83,4 +83,29 @@ test("bookmarks recognize IDs, short titles and translated aliases without guess
   assert.equal(resolveLibrarySlug("danny-phantom", shows), "s2")
   assert.equal(resolveLibrarySlug("ducktales", shows), undefined)
   assert.equal(resolveLibrarySlug("xyz", shows), undefined)
+})
+
+test("older chats hide repeated automatic attachments without changing history or explicit pictures", () => {
+  const question = (content: string) => ({ role: "user", content })
+  const card = { id: "robot" }
+  const sources = [{ url: "https://example.org/robot" }]
+  const reply = { role: "assistant", content: "Jenny", cards: [card], sources }
+  const rendered = visibleTurns([
+    question("Which cartoon?"),
+    reply,
+    question("What was her name?"),
+    reply,
+    question("Show the poster again"),
+    reply,
+    question("Where to watch?"),
+    { ...reply, sources: [...sources, { url: "https://example.org/watch" }] },
+    question("Again"),
+    { ...reply, presentation_version: 1 },
+  ])
+  assert.equal(rendered[1], reply)
+  assert.deepEqual(rendered[3], { ...reply, cards: [], sources: [] })
+  assert.equal(rendered[5], reply)
+  assert.deepEqual(rendered[7], { ...reply, cards: [], sources: [{ url: "https://example.org/watch" }] })
+  assert.deepEqual(rendered[9], { ...reply, presentation_version: 1 })
+  assert.deepEqual(reply.cards, [card])
 })
