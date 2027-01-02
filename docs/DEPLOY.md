@@ -1,5 +1,7 @@
 # Deploy Planet Nostalgia on one Linux VM
 
+> For the password-protected Azure demo, follow the [GitHub Actions setup](AZURE.md). These manual commands run without the demo login and share the same default volume names. Use one deployment method per host.
+
 Install Git and [Docker Engine with the Compose plugin](https://docs.docker.com/engine/install/ubuntu/). Use a current Engine and Compose with BuildKit and health check start intervals. Tested on Linux x86-64 with Engine 29 and Compose 5. The host needs no Node.js, npm, database, Nginx or certificate packages.
 
 ## First boot

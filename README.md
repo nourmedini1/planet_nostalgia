@@ -2,6 +2,10 @@
 
 A school project for rediscovering animated series, sharing fan art and talking about shows. One Next.js app serves the website, account and community APIs, and the English, French and Arabic cartoon guide.
 
+## Deploy the student demo
+
+Use the [Azure and GitHub Actions guide](docs/AZURE.md) for private demo access, the one-time VM setup, release controls, encrypted backups and the presentation checklist. A merge to protected `master` publishes a tested image. GitHub updates a running VM and leaves a deallocated VM off. Nour controls start, stop and rollback. Use the manual instructions below for a separate installation.
+
 ## Start the entire platform with Docker
 
 Use Git and Docker Engine with the Compose plugin. On a fresh clone, create the private settings file once.

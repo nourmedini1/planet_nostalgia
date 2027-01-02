@@ -1,5 +1,14 @@
 # Validation notes
 
+## Release pipeline rehearsal on 2 January 2027
+
+[Draft PR #2](https://github.com/nourmedini1/planet_nostalgia/pull/2) exercised the real GitHub Actions check on a clean runner. A missing Next.js type generation step caused the initial required check to fail. GitHub marked the PR blocked. After generating declarations and making the shell condition explicit, the [hosted check passed](https://github.com/nourmedini1/planet_nostalgia/actions/runs/53290712454). That run covered the 36 application tests and eight deployment tests. A ninth deployment test subsequently added the shutdown schedule and identity permissions. Run them with `python3 -m unittest discover -s tests -p test_deployment.py`.
+
+- The owner-only PR update rule, separate mandatory check with no bypass and production environment branch restriction were read back from GitHub. Simulated CLI responses cover automatic deployment, manual access and rerun checks, offline behavior, ordering, failed guest commands and deallocation.
+- An isolated loopback registry and two disposable Compose projects exercised real image digests, the Nginx demo password and a locally trusted test certificate. Upgrading preserved the MongoDB and Qdrant container IDs. A deliberately broken health check triggered recovery. Manual rollback and stale-release rejection also passed.
+- A temporary SSH server with pinned test keys transported an encrypted backup. The restore to empty volumes preserved a session, post, uploaded image, catalog entry and conversation. A second restore was refused. One live Claude turn through the restored HTTPS stack produced a tool result, a streamed text delta, a saved show card and a completion event. No provider key matches appeared in inspected container settings or logs.
+- The VM controls, Azure permissions, shutdown schedule, GHCR publication and public certificate still require the [live Azure rehearsal](AZURE.md). No Azure resources were created for local verification.
+
 ## Docker deployment on 2 January 2027
 
 On Linux x86-64, a fresh clone built the production image and started with `docker compose up -d`. All five persistent services became healthy. Setup and the importer exited successfully. The [deployment check](../scripts/compose-check.sh) passed. The 36 automated tests, lint, type checking and both Compose configuration checks passed. The production dependency audit reported zero known issues at the time of the check.
