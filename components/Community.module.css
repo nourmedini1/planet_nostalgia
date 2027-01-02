@@ -1,0 +1,356 @@
+.stack,
+.card,
+.editor,
+.composer {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stack {
+  max-width: 850px;
+}
+.card {
+  background: #fffdf6;
+  overflow-wrap: anywhere;
+}
+.editor,
+.metrics,
+.profile {
+  padding: 20px;
+  border-radius: 22px;
+  background: #3ed6c4;
+  border: 3px solid #2b1b5a;
+  box-shadow: 4px 4px 0 #2b1b5a;
+}
+.editor h2,
+.profile h2,
+.metrics b,
+.card h3 {
+  font-family: Chewy, cursive;
+  font-weight: 400;
+  font-size: 1.7rem;
+}
+.composer summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer details[open] summary {
+  margin-bottom: 14px;
+}
+.composer input,
+.composer textarea,
+.inline input {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 170px;
+}
+.composer textarea {
+  resize: vertical;
+}
+.composer input[type="file"] {
+  margin-top: 6px;
+  background: white;
+  font-size: 0.95rem;
+}
+.byline,
+.buttons,
+.inline,
+.profile,
+.metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.byline > div:nth-child(2) {
+  margin-right: auto;
+  font-weight: 650;
+}
+.byline small {
+  font-weight: 400;
+  display: block;
+  color: #655886;
+}
+.avatar {
+  width: 44px;
+  flex: none;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid #2b1b5a;
+  background: #ff97c2;
+  border-radius: 50%;
+  font:
+    1.55rem Chewy,
+    cursive;
+  overflow: hidden;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rating,
+.tag {
+  display: inline-block;
+  font-weight: 600;
+  border: 2px solid #2b1b5a;
+  color: #2b1b5a;
+  border-radius: 24px;
+  padding: 4px 10px;
+  background: #ffe45c;
+}
+.tag {
+  background: #def7ed;
+  cursor: pointer;
+  font: inherit;
+}
+.tag:hover {
+  background: #f9aace;
+}
+.copy {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 1.1rem;
+}
+.copy:empty {
+  display: none;
+}
+.art,
+.preview {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #f7f1e3;
+}
+.preview {
+  width: 100px;
+  height: 84px;
+}
+.card > .buttons {
+  border-top: 2px dashed #d5cfe0;
+  padding-top: 12px;
+}
+.buttons button,
+.action,
+.buttons a {
+  font:
+    600 0.97rem Fredoka,
+    sans-serif;
+  border-radius: 12px;
+  color: #2b1b5a;
+  background: #efebf9;
+  border: 2px solid transparent;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.buttons button[aria-pressed="true"],
+.buttons button[aria-expanded="true"],
+.buttons button:hover,
+.action:hover {
+  background: #ffadd2;
+  border-color: #2b1b5a;
+}
+.buttons button:disabled,
+.composer button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.comment {
+  background: #f7f2ff;
+  padding: 12px;
+  border-radius: 14px;
+}
+.comment .comment {
+  margin: 10px 0 0 18px;
+  border-left: 3px solid #ff82b7;
+  background: #fff;
+}
+.comment .buttons {
+  gap: 5px;
+  margin: 5px 0;
+}
+.comment .buttons button {
+  font-size: 0.9rem;
+  padding: 3px 6px;
+}
+.error {
+  color: #8e173a;
+  background: #ffe1eb;
+  padding: 10px;
+  border-radius: 12px;
+}
+.metrics {
+  justify-content: space-between;
+  background: #ffb3d3;
+}
+.metrics b {
+  display: block;
+  font-size: 2rem;
+}
+.artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 18px;
+}
+.profile {
+  overflow-wrap: anywhere;
+}
+.profile > div {
+  flex: 1;
+  min-width: 0;
+}
+.insights {
+  margin: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff6bf;
+  overflow-wrap: anywhere;
+}
+.insights p {
+  margin-top: 6px;
+}
+@media (max-width: 550px) {
+  .editor,
+  .metrics,
+  .profile {
+    padding: 13px;
+  }
+  .buttons {
+    gap: 6px;
+  }
+  .buttons button {
+    padding: 5px 7px;
+  }
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  max-width: 620px;
+}
+.listCard.card,
+.posts .card {
+  padding: 18px;
+  background: #fff;
+}
+.listCard .copy,
+.posts .copy {
+  background: #e4e0f5;
+  border-radius: 24px;
+  padding: 14px 20px;
+}
+.listCard .art {
+  max-height: 360px;
+  background: transparent;
+}
+.posts {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(190px, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.posts .buttons button {
+  font:
+    1.05rem Chewy,
+    cursive;
+  background: var(--yellow);
+  border: var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+  padding: 6px 12px;
+}
+.posts .buttons button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--mint);
+}
+.posts .buttons button:hover {
+  background: var(--pink);
+}
+.gutter {
+  display: grid;
+  gap: 24px;
+  justify-items: end;
+  position: sticky;
+  top: 24px;
+}
+.gutter img {
+  width: 100%;
+  max-width: 320px;
+}
+.mobilePost {
+  display: none;
+}
+@media (max-width: 1030px) {
+  .posts {
+    display: block;
+  }
+  .gutter {
+    display: none;
+  }
+  .mobilePost:not(:empty) {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gutter img {
+    animation: float 4s ease-in-out infinite;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-12px);
+  }
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 3px solid var(--ink);
+}
+.tabs button[aria-pressed="true"],
+.listCard button.active,
+.work button.active {
+  background: var(--mint);
+}
+.works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: 24px;
+}
+.works .work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  padding: 16px;
+  text-align: center;
+}
+.work img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #e4e0f5;
+}
+.work > button {
+  margin-top: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work,
+  .listCard {
+    animation: pop 0.4s;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}

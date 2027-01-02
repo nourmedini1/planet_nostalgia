@@ -1,42 +1,229 @@
-name: planet-nostalgia
+name: planet-nostalgia-stack
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 256
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "3" }
+
+x-app-env: &app-env
+  HOSTNAME: 0.0.0.0
+  SITE_HOST: ${SITE_HOST:-}
+  QDRANT_URL: http://qdrant:6333
+  UPLOAD_DIR: /uploads
+  AGENT_MODE: ${AGENT_MODE:-auto}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+  ROUTING_BACKEND: ${ROUTING_BACKEND:-jev}
+  JEV_MODEL: ${JEV_MODEL:-typesafe/jev-1.14}
+  JEV_CONFIDENCE_THRESHOLD: ${JEV_CONFIDENCE_THRESHOLD:-0.85}
+  OPENROUTER_EMBEDDING_MODEL: ${OPENROUTER_EMBEDDING_MODEL:-google/gemini-embedding-2}
+  EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-768}
+  MAX_IMAGES_PER_SHOW: ${MAX_IMAGES_PER_SHOW:-20}
+  ENABLE_JIKAN: ${ENABLE_JIKAN:-false}
+  RUN_TIMEOUT_SECONDS: ${RUN_TIMEOUT_SECONDS:-120}
+  PROVIDER_TIMEOUT_SECONDS: ${PROVIDER_TIMEOUT_SECONDS:-12}
+  MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-6}
+  MAX_SEARCH_CALLS: ${MAX_SEARCH_CALLS:-3}
+  MAX_VISION_CALLS: ${MAX_VISION_CALLS:-3}
+
+x-server: &server
+  <<: *hardening
+  image: ${PN_IMAGE:-${COMPOSE_PROJECT_NAME}-server:local}
+  pull_policy: never
+  user: "1000:1000"
+  init: true
+  restart: unless-stopped
+  mem_limit: 1536m
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    - /app/.next/cache:rw,noexec,nosuid,nodev,size=64m,uid=1000,gid=1000
+  networks: [edge, private]
+  depends_on:
+    mongo: { condition: service_healthy }
+    qdrant: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(async r=>{if(!r.ok||!(await r.json()).semantic_ready)process.exit(1)}).catch(()=>process.exit(1))"]
+    interval: 20s
+    start_period: 30s
+    start_interval: 3s
+    timeout: 10s
+    retries: 4
+
 services:
-  mongo:
-    image: mongo:8.0
-    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
-    ulimits:
-      nofile:
-        soft: 64000
-        hard: 64000
+  setup:
+    <<: *hardening
+    image: node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+    network_mode: none
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    command: ["node", "/init.cjs"]
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Set MONGO_USER in .env}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${MONGO_PORT:-27027}:27017"
+      AGENT_MODE: ${AGENT_MODE:-auto}
+      INDEX_CATALOG: ${INDEX_CATALOG:-off}
+    secrets: [settings]
+    volumes:
+      - ./deploy/init.cjs:/init.cjs:ro
+      - mongo_auth:/mongo
+      - qdrant_auth:/qdrant
+      - app_auth:/app-auth
+      - primary_keys:/primary
+      - catalog_keys:/catalog
+      - uploads:/uploads
+      - qdrant_data:/vectors
+      - certificates:/tls
+
+  mongo:
+    <<: *hardening
+    image: mongo:8.0@sha256:b9924c330a8bbc5800fe9c69f04a84e221eca7b28fd049a0354147d9908fa142
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    user: "999:999"
+    command: ["mongod", "--auth", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    environment:
+      HOME: /tmp
+      MONGOSH_DISABLE_TELEMETRY: "1"
+      MONGO_INITDB_ROOT_USERNAME: administrator
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/mongo/root
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
+    networks: [private]
     volumes:
       - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-  qdrant:
-    image: qdrant/qdrant:v1.20.0
+      - mongo_config:/data/configdb
+      - mongo_auth:/run/mongo:ro
+      - ./deploy/mongo-init.js:/docker-entrypoint-initdb.d/planet.js:ro
     ulimits:
-      nofile:
-        soft: 64000
-        hard: 64000
-    ports:
-      - "127.0.0.1:6333:6333"
-      - "127.0.0.1:6334:6334"
+      nofile: { soft: 64000, hard: 64000 }
+    mem_limit: 1536m
+    restart: unless-stopped
+    healthcheck:
+      # Verify the application account against the final server, not just an unauthenticated ping.
+      test: ["CMD", "mongosh", "--quiet", "--host", "mongo", "planet_nostalgia", "--eval", "if(!db.auth('planet',require('fs').readFileSync('/run/mongo/app','utf8')).ok) quit(1)"]
+      interval: 30s
+      start_interval: 3s
+      timeout: 10s
+      start_period: 45s
+      retries: 4
+
+  qdrant:
+    <<: *hardening
+    image: qdrant/qdrant:v1.20.0@sha256:9bfc89f9914fc14876a88c05270685921a55b8877b254a98bcc1cc2f0a424cd2
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    user: "10001:10001"
+    entrypoint: ["/bin/sh", "/serve.sh"]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__ENABLE_SNAPSHOT_URL_RECOVERY: "false"
+      QDRANT__STORAGE__STORAGE_PATH: /data/storage
+      QDRANT__STORAGE__SNAPSHOTS_PATH: /data/snapshots
+      QDRANT_INIT_FILE_PATH: /tmp/ready
+    networks: [private]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
     volumes:
-      - qdrant_data:/qdrant/storage
+      - qdrant_data:/data
+      - qdrant_auth:/run/qdrant:ro
+      - ./deploy/serve-qdrant.sh:/serve.sh:ro
+    ulimits:
+      nofile: { soft: 64000, hard: 64000 }
+    mem_limit: 1024m
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333; printf \"GET /readyz HTTP/1.0\\r\\n\\r\\n\" >&3; head -1 <&3 | grep -q 200'"]
-      interval: 5s
+      interval: 20s
+      start_interval: 3s
+      start_period: 30s
       timeout: 5s
-      retries: 20
+      retries: 4
+
+  app:
+    <<: *server
+    build: .
+    environment:
+      <<: *app-env
+      PN_ROLE: primary
+      MAX_CONCURRENT_CHATS: ${MAX_CONCURRENT_CHATS:-2}
+    volumes:
+      - uploads:/uploads
+      - app_auth:/run/planet:ro
+      - primary_keys:/run/providers:ro
+
+  web:
+    <<: *server
+    environment:
+      <<: *app-env
+      PN_ROLE: web
+    volumes:
+      - uploads:/uploads
+      - app_auth:/run/planet:ro
+
+  catalog:
+    <<: *server
+    environment:
+      <<: *app-env
+      PN_ROLE: catalog
+      INDEX_CATALOG: ${INDEX_CATALOG:-off}
+    command: ["catalog.cjs", "seed", "--if-missing", "--limit", "${SEED_LIMIT:-100}"]
+    restart: "no"
+    healthcheck: { disable: true }
+    volumes:
+      - app_auth:/run/planet:ro
+      - catalog_keys:/run/providers:ro
+
+  nginx:
+    <<: *hardening
+    image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    user: "101:101"
+    depends_on:
+      app: { condition: service_healthy }
+      web: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "/etc/planet/start.sh"]
+    environment:
+      SITE_HOST: ${SITE_HOST:-}
+      BIND_ADDRESS: ${BIND_ADDRESS:-127.0.0.1}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-80}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    networks: [edge]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=192m,mode=1777"]
+    volumes:
+      - ./deploy/nginx:/etc/planet:ro
+      - certificates:/certificates
+    mem_limit: 384m
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -qO- http://127.0.0.1:8081/ready >/dev/null &&
+          { test -z "$$SITE_HOST" ||
+          if test "$${DEMO_AUTH:-}" = required; then
+          wget -SO- --no-check-certificate --header "Host: $$SITE_HOST" https://127.0.0.1/ 2>&1 | grep -q '401 Unauthorized';
+          else wget -qO- --no-check-certificate --header "Host: $$SITE_HOST" https://127.0.0.1/api/v1/health >/dev/null; fi; }
+      interval: 15s
+      start_interval: 2s
+      start_period: 120s
+      timeout: 5s
+      retries: 4
+
+secrets:
+  settings:
+    file: ${SETTINGS_FILE:-.env}
+
+networks:
+  edge:
+  private:
+    internal: true
+
 volumes:
   mongo_data:
+  mongo_config:
   qdrant_data:
+  uploads:
+  certificates:
+  mongo_auth:
+  qdrant_auth:
+  app_auth:
+  primary_keys:
+  catalog_keys:

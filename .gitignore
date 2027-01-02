@@ -1,4 +1,4 @@
-# Existing local prototype; the publishable code lives in backend/ and frontend/.
+# Original local prototype (never packaged).
 /ai agent/
 
 # Credentials and local configuration (only blank templates are tracked).
@@ -22,7 +22,6 @@ __pycache__/
 .ruff_cache/
 .models/
 .runtime/
-.jazzmine_tool_registry_state.json
 node_modules/
 dist/
 .test-runtime/
@@ -33,5 +32,14 @@ htmlcov/
 .DS_Store
 
 # Reports may contain local conversations and provider responses.
-backend/reports/*
-!backend/reports/.gitkeep
+.next/
+next-env.d.ts
+.uploads/
+reports/
+/backend/
+/frontend/
+
+# Private deployment files and encrypted backups
+*.gpg
+*.gpg.*
+*.htpasswd

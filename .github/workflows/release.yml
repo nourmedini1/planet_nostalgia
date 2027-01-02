@@ -1,0 +1,43 @@
+name: Publish master image
+on:
+  push:
+    branches: [master]
+permissions: {}
+jobs:
+  publish:
+    if: github.repository_id == '1485930096' && github.actor_id == '124443571' && github.triggering_actor == 'nourmedini1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test and build merged revision
+        run: bash scripts/ci.sh
+      - name: Publish the tested image by commit and record its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/nourmedini1/planet-nostalgia:$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker tag "planet-ci:$GITHUB_SHA" "$image"
+          docker push "$image" | tee "$RUNNER_TEMP/push.log"
+          digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/push.log" | tail -1)
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          jq -n --arg digest "$digest" --arg revision "$GITHUB_SHA" '{digest:$digest,revision:$revision}' > release.json
+          echo "Published $image at $digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_attempt }}
+          path: release.json
+          if-no-files-found: error
+          retention-days: 90

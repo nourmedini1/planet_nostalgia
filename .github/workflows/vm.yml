@@ -1,0 +1,82 @@
+name: Azure VM controls
+run-name: ${{ inputs.operation || 'Deploy if running' }} · ${{ github.event.workflow_run.head_sha || github.sha }}
+on:
+  workflow_run:
+    workflows: [Publish master image]
+    branches: [master]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: VM operation
+        required: true
+        options:
+          - Start and deploy
+          - Stop and deallocate
+          - Roll back
+permissions: {}
+concurrency:
+  group: planet-production
+  cancel-in-progress: false
+  queue: max
+jobs:
+  operate:
+    if: >-
+      github.repository_id == '1485930096' && github.ref == 'refs/heads/master' &&
+      github.actor_id == '124443571' && github.triggering_actor == 'nourmedini1' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.id == 1485930096 &&
+         github.event.workflow_run.head_branch == 'master' &&
+         github.event.workflow_run.path == '.github/workflows/release.yml' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.actor.id == 124443571 &&
+         github.event.workflow_run.triggering_actor.id == 124443571))
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - name: Check Azure configuration
+        id: setup
+        env:
+          VM: ${{ secrets.AZURE_VM_ID }}
+        run: |
+          if [[ -z "$VM" ]]; then
+            echo "Production is not connected yet. Follow docs/AZURE.md." >> "$GITHUB_STEP_SUMMARY"
+            [[ "$GITHUB_EVENT_NAME" = workflow_run ]] || exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - if: steps.setup.outputs.ready == 'true'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Run the guarded operation
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          AZURE_VM_ID: ${{ secrets.AZURE_VM_ID }}
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$OPERATION" in
+            "workflow_dispatch:Start and deploy") action=start ;;
+            "workflow_dispatch:Stop and deallocate") action=stop ;;
+            "workflow_dispatch:Roll back") action=rollback ;;
+            workflow_run:) action=auto ;;
+            *) exit 2 ;;
+          esac
+          bash scripts/azure/control.sh "$action" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

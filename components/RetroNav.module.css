@@ -1,0 +1,121 @@
+.nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.7vw, 24px);
+  max-width: 1450px;
+  margin-inline: auto;
+  padding: 10px 18px;
+  font:
+    1.23rem/1.2 Chewy,
+    sans-serif;
+  color: white;
+  background: #2e3085;
+  border: 3px solid #2b1b5a;
+  border-radius: 22px;
+  box-shadow: 4px 4px 0 #2b1b5a;
+}
+.brand {
+  font-size: 1.46rem;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+}
+.brand span {
+  color: #ffe45c;
+  display: inline-block;
+  font-size: 1.75rem;
+}
+.library {
+  margin-left: auto;
+}
+.library:hover,
+.brand:hover {
+  color: #ffe45c;
+}
+.button,
+.signup,
+.home {
+  display: inline-block;
+  background: #ffe45c;
+  color: #2b1b5a;
+  border: 3px solid #2b1b5a;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #2b1b5a;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 1.13rem;
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+.signup,
+.button:hover,
+.home:hover {
+  background: #ff7eb6;
+}
+.signup:hover {
+  background: #3ed6c4;
+}
+.nav a:focus-visible {
+  outline: 3px dashed #fff;
+  outline-offset: 3px;
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  .brand span {
+    animation: spin 14s linear infinite;
+  }
+  .button:hover,
+  .signup:hover,
+  .home:hover {
+    transform: translateY(-2px) rotate(-2deg);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 700px) {
+  .nav {
+    gap: 10px;
+    padding: 9px 10px;
+    font-size: 1rem;
+  }
+  .home {
+    display: none;
+  }
+  .button,
+  .signup {
+    padding: 6px 9px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .brand {
+    font-size: 1.08rem;
+    gap: 4px;
+    line-height: 1;
+  }
+  .brand span {
+    font-size: 1.3rem;
+  }
+}
+@media (max-width: 480px) {
+  .nav {
+    gap: 8px;
+    padding: 8px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    flex: 1;
+    min-width: 90px;
+    max-width: 150px;
+  }
+  .button,
+  .signup {
+    padding: 6px 7px;
+    box-shadow: 2px 2px 0 #2b1b5a;
+  }
+  .brand span {
+    display: none;
+  }
+}
